@@ -1,0 +1,56 @@
+---
+/**
+ * Poster (atom): one place that decides how a poster / still is rendered.
+ *  - EmDash media object  -> EmDash <Image> (srcset, dimensions, LQIP, formats)
+ *  - plain URL string      -> <img> with explicit size (no CLS)
+ *  - nothing               -> local placeholder (never a hot-linked stock photo)
+ * Style the <img> from the parent frame, e.g. `[&_img]:size-full [&_img]:object-cover`.
+ */
+import { Image } from "emdash/ui";
+import { PLACEHOLDER_POSTER, imageAlt } from "../../lib/media";
+
+interface Props {
+	image?: any;
+	alt: string;
+	width?: number;
+	height?: number;
+	priority?: boolean;
+	sizes?: string;
+}
+
+const {
+	image,
+	alt,
+	width = 300,
+	height = 450,
+	priority = false,
+	sizes = "(min-width:1536px) 12vw, (min-width:1024px) 16vw, (min-width:640px) 30vw, 46vw",
+} = Astro.props;
+
+const isMedia = !!image && typeof image === "object" && (image.id || image.src);
+const url = typeof image === "string" && image ? image : PLACEHOLDER_POSTER;
+---
+
+{
+	isMedia ? (
+		<Image
+			image={image}
+			alt={imageAlt(image, alt)}
+			width={width}
+			height={height}
+			sizes={sizes}
+			priority={priority}
+		/>
+	) : (
+		<img
+			src={url}
+			alt={alt}
+			width={width}
+			height={height}
+			loading={priority ? "eager" : "lazy"}
+			decoding={priority ? "sync" : "async"}
+			fetchpriority={priority ? "high" : "auto"}
+			draggable="false"
+		/>
+	)
+}

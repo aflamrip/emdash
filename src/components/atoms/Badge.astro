@@ -10,10 +10,10 @@ const {
 } = Astro.props;
 
 const variantStyles: Record<string, string> = {
-	brand: "bg-[var(--color-brand)] text-[var(--color-on-brand)] shadow-sm shadow-[var(--color-brand)]/30",
-	quality: "bg-[var(--color-fill)] text-[var(--color-text)] border border-[var(--color-border)]",
+	brand: "bg-brand text-on-brand shadow-sm shadow-brand/30",
+	quality: "bg-fill text-text border border-border",
 	gold: "bg-[#f5c518] text-black font-bold",
-	muted: "bg-[var(--color-fill-strong)] text-[var(--color-text-secondary)] border border-[var(--color-border)]",
+	muted: "bg-fill-strong text-text-secondary border border-border",
 };
 ---
 

@@ -1,0 +1,97 @@
+---
+/**
+ * SeasonsList (organism) — season tabs with ZERO JavaScript.
+ * Radio inputs + labels + :has() switch the visible panel. Every panel stays in
+ * the HTML, so all episode links are crawlable. Replaces the Svelte island
+ * (client:load) that shipped the Svelte runtime to every series page.
+ */
+interface Episode {
+	slug: string;
+	episode_number: number;
+	title?: string;
+	duration?: number;
+}
+interface Season {
+	slug: string;
+	season_number: number;
+	title?: string;
+	episodes?: Episode[];
+}
+interface Props {
+	seasons: Season[];
+	seriesSlug: string;
+}
+
+const { seasons = [], seriesSlug } = Astro.props;
+
+const rules = seasons
+	.map(
+		(s) => `
+.seasons:has(#st-${s.season_number}:checked) #sp-${s.season_number}{display:block}
+.seasons:has(#st-${s.season_number}:checked) label[for=st-${s.season_number}]{background:var(--color-brand);color:var(--color-on-brand);border-color:var(--color-brand)}
+.seasons:has(#st-${s.season_number}:focus-visible) label[for=st-${s.season_number}]{outline:2px solid var(--color-brand);outline-offset:2px}`,
+	)
+	.join("");
+---
+
+{
+	seasons.length > 0 && (
+		<section class="seasons my-8 w-full" aria-label="المواسم والحلقات">
+			<h2 class="sr-only">المواسم والحلقات</h2>
+			{seasons.map((s, i) => (
+				<input type="radio" name="season-tab" id={`st-${s.season_number}`} class="sr-only" checked={i === 0} />
+			))}
+
+			<div class="flex items-center gap-2 overflow-x-auto border-b border-border pb-3">
+				{seasons.map((s) => (
+					<label
+						for={`st-${s.season_number}`}
+						class="state-layer cursor-pointer whitespace-nowrap rounded-full border border-border bg-fill px-5 py-2 text-sm font-bold text-text transition-colors"
+					>
+						{s.title || `الموسم ${s.season_number}`}
+					</label>
+				))}
+			</div>
+
+			{seasons.map((s) => (
+				<div id={`sp-${s.season_number}`} class="season-panel mt-6 hidden">
+					<div class="mb-4 flex items-center justify-between gap-3">
+						<h3 class="text-base font-bold text-text">
+							🎬 حلقات {s.title || `الموسم ${s.season_number}`}
+							<span class="ms-2 text-xs font-normal text-muted">({s.episodes?.length ?? 0} حلقة)</span>
+						</h3>
+						<a
+							href={`/tv/${seriesSlug}/season-${s.season_number}`}
+							class="whitespace-nowrap text-xs font-semibold text-brand hover:underline"
+						>
+							صفحة الموسم الكاملة ←
+						</a>
+					</div>
+
+					{s.episodes && s.episodes.length > 0 ? (
+						<ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
+							{s.episodes.map((ep) => (
+								<li>
+									<a
+										href={`/tv/${seriesSlug}/season-${s.season_number}/episode-${ep.episode_number}`}
+										class="state-layer group flex flex-col items-center justify-center rounded-xl border border-border bg-surface p-3 text-center transition-colors hover:border-brand"
+									>
+										<span class="mb-0.5 text-xs font-bold text-brand" aria-hidden="true">▶</span>
+										<span class="text-sm font-bold text-text">الحلقة {ep.episode_number}</span>
+										{ep.duration && <span class="mt-1 text-[11px] text-muted">{ep.duration} دقيقة</span>}
+									</a>
+								</li>
+							))}
+						</ul>
+					) : (
+						<p class="rounded-xl border border-border bg-surface p-8 text-center text-sm text-muted">
+							قريباً، جاري رفع وتجهيز حلقات هذا الموسم...
+						</p>
+					)}
+				</div>
+			))}
+
+			<style is:inline set:html={rules} />
+		</section>
+	)
+}

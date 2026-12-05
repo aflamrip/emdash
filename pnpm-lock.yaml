@@ -11,30 +11,15 @@ importers:
       '@astrojs/cloudflare':
         specifier: ^14.3.1
         version: 14.4.6(@types/node@26.6.6)(astro@7.4.9(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(workerd@1.20261110.1)(wrangler@4.160.0(@cloudflare/workers-types@5.20261110.1)(@types/node@26.6.6))(yaml@2.9.1)
-      '@astrojs/partytown':
-        specifier: ^2.1.9
-        version: 2.1.9
       '@astrojs/react':
         specifier: ^7.1.8
         version: 7.1.8(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@8.3.7(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@astrojs/svelte':
-        specifier: ^9.1.5
-        version: 9.1.5(@types/node@26.6.6)(astro@7.4.9(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(esbuild@0.28.2)(jiti@2.7.0)(svelte@5.57.3)(typescript@6.0.3)(yaml@2.9.1)
       '@emdash-cms/cloudflare':
         specifier: ^1.3.0
         version: 1.5.0(2117736270d1b98dfb34fd3f3a7add94)
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.3.7(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      '@tanstack/svelte-query':
-        specifier: ^6.4.1
-        version: 6.4.1(svelte@5.57.3)
-      '@tanstack/svelte-table':
-        specifier: ^9.3.1
-        version: 9.3.1(svelte@5.57.3)
-      '@tanstack/svelte-virtual':
-        specifier: ^3.13.52
-        version: 3.13.52(svelte@5.57.3)
       '@videojs/html':
         specifier: ^10.3.0
         version: 10.3.0(react@19.2.4)
@@ -44,12 +29,6 @@ importers:
       astro-flyweb:
         specifier: ^0.1.0
         version: 0.1.0(astro@7.4.9(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
-      drizzle-orm:
-        specifier: ^0.45.4
-        version: 0.45.4(@cloudflare/workers-types@5.20261110.1)(kysely@0.29.8)(pg@8.23.1)
-      drizzle-zod:
-        specifier: ^0.8.3
-        version: 0.8.3(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261110.1)(kysely@0.29.8)(pg@8.23.1))(zod@4.6.7)
       emdash:
         specifier: ^1.3.0
         version: 1.5.0(@astrojs/react@7.1.8(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vite@8.3.7(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@6.0.3))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(astro@7.4.9(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(typescript@6.0.3)
@@ -59,9 +38,6 @@ importers:
       react-dom:
         specifier: 19.2.4
         version: 19.2.4(react@19.2.4)
-      svelte:
-        specifier: ^5.57.3
-        version: 5.57.3
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5

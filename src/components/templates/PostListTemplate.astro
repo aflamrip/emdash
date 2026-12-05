@@ -1,0 +1,43 @@
+---
+/** PostListTemplate (template): paginated list of posts (archive, tag). */
+import CimaLayout from "../../layouts/CimaLayout.astro";
+import Breadcrumbs from "../molecules/Breadcrumbs.astro";
+import PostCard from "../molecules/PostCard.astro";
+import Pagination from "../molecules/Pagination.astro";
+
+interface Props {
+	title: string;
+	heading: string;
+	description: string;
+	subtitle?: string;
+	breadcrumbs: { label: string; href?: string }[];
+	items: { post: any; tags: { slug: string; label: string }[] }[];
+	pagination?: { prevHref?: string; nextHref?: string };
+	canonical?: string;
+	emptyText?: string;
+}
+const { title, heading, description, subtitle, breadcrumbs, items, pagination, canonical, emptyText = "لا توجد مقالات منشورة حالياً." } =
+	Astro.props;
+---
+
+<CimaLayout {title} {description} {canonical}>
+	<div class="md3-container pt-4">
+		<Breadcrumbs items={breadcrumbs} />
+		<div class="my-6">
+			<h1 class="text-2xl font-extrabold text-text md:text-3xl">{heading}</h1>
+			{subtitle && <p class="mt-1 text-sm text-muted">{subtitle}</p>}
+		</div>
+
+		{items.length === 0 ? (
+			<div class="my-6 rounded-2xl border border-border bg-surface p-12 text-center text-muted">{emptyText}</div>
+		) : (
+			<ol class="divide-y divide-border">
+				{items.map(({ post, tags }) => (
+					<li><PostCard {post} {tags} variant="row" /></li>
+				))}
+			</ol>
+		)}
+
+		{pagination && <Pagination {...pagination} />}
+	</div>
+</CimaLayout>

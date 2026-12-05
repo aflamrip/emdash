@@ -1,0 +1,40 @@
+---
+/** ArticleTemplate (template): a simple page — title + Portable Text body. */
+import { PortableText } from "emdash/ui";
+import CimaLayout from "../../layouts/CimaLayout.astro";
+import Breadcrumbs from "../molecules/Breadcrumbs.astro";
+import "../../styles/prose.css";
+
+interface Props {
+	entry: any;
+	seo: {
+		title: string;
+		ogTitle?: string | null;
+		description?: string | null;
+		canonical?: string | null;
+		robots?: string | null;
+		ogImage?: string | null;
+	};
+	collection: string;
+	slug: string;
+}
+const { entry, seo, collection, slug } = Astro.props;
+---
+
+<CimaLayout
+	title={seo.title}
+	pageTitle={seo.ogTitle}
+	description={seo.description}
+	image={seo.ogImage}
+	canonical={seo.canonical}
+	robots={seo.robots}
+	content={{ collection, id: entry.data.id, slug }}
+>
+	<article class="md3-container max-w-4xl py-8">
+		<Breadcrumbs items={[{ label: entry.data.title }]} />
+		<h1 class="my-6 text-3xl font-black text-text md:text-4xl" {...entry.edit.title}>{entry.data.title}</h1>
+		<div class="prose" {...entry.edit.content}>
+			<PortableText value={entry.data.content} />
+		</div>
+	</article>
+</CimaLayout>

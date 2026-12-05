@@ -1,0 +1,132 @@
+---
+/**
+ * MediaListingTemplate (template): the single page skeleton for every
+ * movie/series archive — /movies, /tv, genre, category, search.
+ * Pages own data fetching; this template owns layout, SEO props and pagination.
+ */
+import CimaLayout from "../../layouts/CimaLayout.astro";
+import Breadcrumbs from "../molecules/Breadcrumbs.astro";
+import MediaCard from "../molecules/MediaCard.astro";
+import Pagination from "../molecules/Pagination.astro";
+import Chip from "../atoms/Chip.astro";
+
+interface Group {
+	type: "movie" | "tv";
+	entries: any[];
+	heading?: string;
+	icon?: string;
+	moreHref?: string;
+	moreLabel?: string;
+}
+
+interface Props {
+	title: string;
+	heading: string;
+	icon: string;
+	description: string;
+	subtitle?: string;
+	breadcrumbs: { label: string; href?: string }[];
+	/** Optional total badge ("إجمالي الأفلام: 12"). */
+	totalLabel?: string;
+	total?: number;
+	chips?: { href: string; label: string; active?: boolean }[];
+	groups: Group[];
+	emptyText?: string;
+	pagination?: {
+		prevHref?: string;
+		nextHref?: string;
+		page?: number;
+		totalPages?: number;
+	};
+	canonical?: string;
+	robots?: string;
+}
+
+const {
+	title,
+	heading,
+	icon,
+	description,
+	subtitle,
+	breadcrumbs,
+	totalLabel,
+	total,
+	chips = [],
+	groups,
+	emptyText = "لا توجد أعمال مضافة حالياً.",
+	pagination,
+	canonical,
+	robots,
+} = Astro.props;
+
+const isEmpty = groups.every((g) => g.entries.length === 0);
+---
+
+<CimaLayout {title} {description} {canonical} {robots}>
+	<div class="md3-container pt-4">
+		<Breadcrumbs items={breadcrumbs} />
+
+		<div class="my-6 flex flex-col justify-between gap-4 md:flex-row md:items-center">
+			<div>
+				<h1 class="flex items-center gap-2 text-2xl font-extrabold text-text md:text-3xl">
+					<span aria-hidden="true">{icon}</span>
+					<span>{heading}</span>
+				</h1>
+				{subtitle && <p class="mt-1 text-sm text-muted">{subtitle}</p>}
+			</div>
+			{totalLabel && total !== undefined && (
+				<span class="self-start rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted md:self-auto">
+					{totalLabel}: {total}
+				</span>
+			)}
+		</div>
+
+		<slot name="intro" />
+
+		{chips.length > 0 && (
+			<nav class="scrollbar-none mb-6 flex items-center gap-2 overflow-x-auto pb-4" aria-label="التصنيفات">
+				{chips.map((c) => <Chip href={c.href} active={c.active}>{c.label}</Chip>)}
+			</nav>
+		)}
+
+		{isEmpty ? (
+			emptyText && <div class="my-6 rounded-2xl border border-border bg-surface p-12 text-center text-muted">{emptyText}</div>
+		) : (
+			groups.map((g, gi) =>
+				g.entries.length > 0 && (
+					<section class="mb-12">
+						{g.heading && (
+							<div class="mb-4 flex items-center justify-between border-b border-border pb-2">
+								<h2 class="flex items-center gap-2 text-lg font-bold text-text md:text-xl">
+									{g.icon && <span aria-hidden="true">{g.icon}</span>}
+									<span>{g.heading}</span>
+								</h2>
+								{g.moreHref && (
+									<a href={g.moreHref} class="text-xs font-semibold text-brand hover:underline">
+										{g.moreLabel ?? "عرض الكل"} ←
+									</a>
+								)}
+							</div>
+						)}
+						<div class="media-grid">
+							{g.entries.map((e, idx) => (
+								<MediaCard
+									title={e.data.title}
+									slug={e.id}
+									type={e.type ?? g.type}
+									image={e.data.featured_image}
+									release={e.data.release}
+									duration={e.data.duration}
+									priority={gi === 0 && idx < 2}
+								/>
+							))}
+						</div>
+					</section>
+				)
+			)
+		)}
+
+		{pagination && <Pagination {...pagination} />}
+		<slot />
+	</div>
+</CimaLayout>

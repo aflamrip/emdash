@@ -1,13 +1,12 @@
 ---
-import CimaLayout from "../../layouts/CimaLayout.astro";
-import MediaCard from "../../components/molecules/MediaCard.astro";
-import Breadcrumbs from "../../components/molecules/Breadcrumbs.astro";
-import Chip from "../../components/atoms/Chip.astro";
+import MediaListingTemplate from "../../components/templates/MediaListingTemplate.astro";
+import { absoluteUrl } from "../../lib/media";
+import { paginate, pageHref, pageLinks } from "../../lib/paginate";
 import { getTerm, getEntriesByTerm, getTaxonomyTerms } from "emdash";
 
 const { category } = Astro.params;
 if (!category) {
-	return Astro.redirect("/category");
+	return Astro.rewrite("/404");
 }
 
 let term: any = null;
@@ -22,14 +21,6 @@ try {
 	term = termRes;
 	allCategories = allCatsRes || [];
 
-	if (allCategories.length === 0) {
-		allCategories = [
-			{ slug: "movies-arabic", label: "أفلام عربية" },
-			{ slug: "movies-foreign", label: "أفلام أجنبية مترجمة" },
-			{ slug: "series-arabic", label: "مسلسلات عربية" },
-			{ slug: "series-foreign", label: "مسلسلات أجنبية مترجمة" },
-		];
-	}
 
 	if (!term) {
 		term = allCategories.find((c: any) => c.slug === category);
@@ -58,80 +49,35 @@ try {
 }
 
 const categoryTitle = term?.label || category;
+
+// Unknown category (no term and nothing in it) → real 404
+if (!term && items.length === 0) {
+	return Astro.rewrite("/404");
+}
+
+const basePath = `/category/${category}`;
+const pg = paginate(items, Astro.url.searchParams.get("page"));
+if (!pg.valid) {
+	return Astro.rewrite("/404");
+}
+const canonical = pg.page > 1 ? absoluteUrl(pageHref(basePath, pg.page), Astro.site, Astro.url.origin) : undefined;
 ---
 
-<CimaLayout
-	title={`${categoryTitle} | معاك سيما`}
+<MediaListingTemplate
+	title={`${categoryTitle}${pg.page > 1 ? ` – صفحة ${pg.page}` : ""}`}
+	heading={categoryTitle}
+	icon="📂"
 	description={`مشاهدة أحدث إصدارات قسم ${categoryTitle} أونلاين بدقة عالية وبدون تقطيع على معاك سيما.`}
->
-	<div class="md3-container pt-4">
-		<!-- Breadcrumbs -->
-		<Breadcrumbs
-			items={[
-				{ label: "الأقسام الرئيسية", href: "/category" },
-				{ label: categoryTitle },
-			]}
-		/>
-
-		<!-- Header -->
-		<div class="flex flex-col md:flex-row md:items-center justify-between gap-4 my-6">
-			<div>
-				<h1 class="text-2xl md:text-3xl font-extrabold text-[var(--color-text)] flex items-center gap-2">
-					<span>📂</span>
-					<span>{categoryTitle}</span>
-				</h1>
-				<p class="text-muted text-sm mt-1">
-					تصفح وشاهد كل ما هو جديد ومميز في قسم {categoryTitle}
-				</p>
-			</div>
-
-			{items.length > 0 && (
-				<span class="text-xs text-muted bg-[var(--color-surface)] px-3 py-1.5 rounded-full border border-[var(--color-border)] self-start md:self-auto">
-					إجمالي الأعمال: {items.length}
-				</span>
-			)}
-		</div>
-
-		<!-- Categories Filter -->
-		<div class="flex items-center gap-2 overflow-x-auto pb-4 mb-6 scrollbar-none">
-			<Chip href="/category">جميع الأقسام</Chip>
-			{allCategories.map((c) => (
-				<Chip href={`/category/${c.slug}`} active={c.slug === category}>
-					{c.label}
-				</Chip>
-			))}
-		</div>
-
-		<!-- Responsive Grid of Items (Minimal JS with MediaCard.astro) -->
-		{items.length > 0 ? (
-			<div class="media-grid mb-16">
-				{items.map((item) => (
-					<MediaCard
-						title={item.data.title}
-						slug={item.id}
-						type={item.type}
-						image={item.data.featured_image}
-						release={item.data.release}
-						duration={item.data.duration}
-					/>
-				))}
-			</div>
-		) : (
-			<div class="text-center py-16 bg-[var(--color-surface)] rounded-2xl border border-[var(--color-border)] my-6">
-				<span class="text-4xl block mb-2">🎬</span>
-				<h3 class="text-lg font-bold text-[var(--color-text)] mb-1">
-					لا توجد أعمال مضافة حالياً في هذا القسم
-				</h3>
-				<p class="text-muted text-sm mb-4">
-					سيتم إضافة محتوى جديد قريباً إلى قسم {categoryTitle}
-				</p>
-				<a
-					href="/movies"
-					class="inline-flex items-center gap-1.5 px-4 py-2 bg-[var(--color-brand)] text-white text-xs font-bold rounded-lg hover:bg-[var(--color-brand-hover)] transition-colors"
-				>
-					تصفح أحدث الأفلام المتاحة
-				</a>
-			</div>
-		)}
-	</div>
-</CimaLayout>
+	subtitle={`تصفح وشاهد كل ما هو جديد ومميز في قسم ${categoryTitle}`}
+	breadcrumbs={[{ label: "الأقسام الرئيسية", href: "/category" }, { label: categoryTitle }]}
+	totalLabel="إجمالي الأعمال"
+	total={items.length}
+	canonical={canonical}
+	chips={[
+		{ href: "/category", label: "جميع الأقسام" },
+		...allCategories.map((c: any) => ({ href: `/category/${c.slug}`, label: c.label, active: c.slug === category })),
+	]}
+	groups={[{ type: "movie", entries: pg.items }]}
+	emptyText={`لا توجد أعمال مضافة حالياً في قسم ${categoryTitle}. سيتم إضافة محتوى جديد قريباً.`}
+	pagination={pageLinks(basePath, pg.page, pg.totalPages)}
+/>

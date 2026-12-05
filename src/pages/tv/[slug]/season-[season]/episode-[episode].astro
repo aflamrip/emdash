@@ -1,17 +1,18 @@
 ---
 import CimaLayout from "../../../../layouts/CimaLayout.astro";
-import VideoPlayer from "../../../../components/molecules/VideoPlayer.svelte";
+import VideoPlayer from "../../../../components/molecules/VideoPlayer.astro";
 import Breadcrumbs from "../../../../components/molecules/Breadcrumbs.astro";
 import Button from "../../../../components/atoms/Button.astro";
 import { Comments, CommentForm } from "emdash/ui/comments";
-import { getEmDashEntry } from "emdash";
+import { getContentSeo, getEmDashEntry, getEntryTerms } from "emdash";
+import { episodePageTitle, isForeignWork, plainTitle } from "../../../../lib/titles";
 
 const { slug, season: seasonParam, episode: episodeParam } = Astro.params;
 const seasonNum = parseInt(seasonParam ?? "1", 10);
 const episodeNum = parseInt(episodeParam ?? "1", 10);
 
 if (!slug || isNaN(seasonNum) || isNaN(episodeNum)) {
-	return Astro.redirect("/tv");
+	return Astro.rewrite("/404");
 }
 
 let tvEntry: any = null;
@@ -25,10 +26,13 @@ try {
 		references: { seasons: { limit: 20 } },
 	}).catch(() => null);
 
+	// EmDash 1.6: getEmDashEntry() also returns the collection tag when NO entry exists, so a cached /404
+	// is cleared when the entry is published. Pass the hint BEFORE rewriting to /404.
+	if (Astro.cache?.enabled && tvRes?.cacheHint) Astro.cache.set(tvRes.cacheHint);
 	tvEntry = tvRes?.entry ?? null;
 
 	if (!tvEntry) {
-		return Astro.redirect("/tv");
+		return Astro.rewrite("/404");
 	}
 
 	// 2. البحث عن الموسم المطلوب
@@ -38,10 +42,10 @@ try {
 		(s: any) =>
 			s.data?.season_number === seasonNum ||
 			s.id.endsWith(`season-${seasonNum}`)
-	) ?? rawSeasons[0];
+	);
 
 	if (!matchedSeason) {
-		return Astro.redirect(`/tv/${slug}`);
+		return Astro.rewrite("/404");
 	}
 
 	// 3. جلب الموسم الكامل مع حلقاته (Hierarchical References)
@@ -53,12 +57,11 @@ try {
 
 	// 4. الحلقات مرتبة
 	seasonEpisodes = (seasonEntry?.references?.episodes?.entries ?? [])
-		.sort((a: any, b: any) => (a.data?.episode_number ?? 0) - (b.data?.episode_number ?? 0));
+		.toSorted((a: any, b: any) => (a.data?.episode_number ?? 0) - (b.data?.episode_number ?? 0));
 
 	// 5. إيجاد الحلقة المطلوبة
 	currentEpisode =
 		seasonEpisodes.find((ep: any) => ep.data?.episode_number === episodeNum) ??
-		seasonEpisodes[0] ??
 		null;
 
 } catch (e) {
@@ -66,7 +69,7 @@ try {
 }
 
 if (!tvEntry || !currentEpisode) {
-	return Astro.redirect(`/tv/${slug}`);
+	return Astro.rewrite("/404");
 }
 
 const series = tvEntry.data;
@@ -76,54 +79,25 @@ const ep = currentEpisode.data;
 const prevEpisode = seasonEpisodes.find((e: any) => e.data?.episode_number === episodeNum - 1) ?? null;
 const nextEpisode = seasonEpisodes.find((e: any) => e.data?.episode_number === episodeNum + 1) ?? null;
 
-const posterUrl =
-	typeof ep.featured_image === "string"
-		? ep.featured_image
-		: ep.featured_image?.src ??
-			(typeof series.featured_image === "string"
-				? series.featured_image
-				: series.featured_image?.src);
+// Episodes have no image of their own: the player poster is the series poster.
+const posterUrl = typeof series.featured_image === "string" ? series.featured_image : series.featured_image?.src;
 
-const videoSrc = ep.video ?? "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
+const videoSrc: string | undefined = ep.video || undefined;
 const subtitleSrc = ep.subtitle ?? "";
-const pageTitle = `مشاهدة ${series.title} – الموسم ${seasonNum}، الحلقة ${episodeNum} | معاك سيما`;
+const seoTitle = ((getContentSeo(currentEpisode) as any)?.title ?? "").trim();
+const seriesTerms = await getEntryTerms("tv", tvEntry.data.id).catch(() => []);
+const foreign = isForeignWork({ categories: seriesTerms.filter((t: any) => t.name === "category"), title: series.title });
+const pageTitle = seoTitle || episodePageTitle({ series: series.title, season: seasonNum, episode: episodeNum, foreign });
 const canonicalUrl = new URL(
 	`/tv/${slug}/season-${seasonNum}/episode-${episodeNum}`,
 	Astro.site ?? Astro.url.origin
 ).href;
 
-// Schema.org TVEpisode — partOfSeason + partOfSeries (الموصى به)
-const episodeSchema = {
-	"@context": "https://schema.org",
-	"@type": "TVEpisode",
-	"name": ep.title ?? `الحلقة ${episodeNum}`,
-	"episodeNumber": episodeNum,
-	"description": ep.excerpt ?? `مشاهدة الحلقة ${episodeNum} من الموسم ${seasonNum} لمسلسل ${series.title}`,
-	"image": posterUrl,
-	"url": canonicalUrl,
-	"duration": ep.duration ? `PT${ep.duration}M` : undefined,
-	"partOfSeason": {
-		"@type": "TVSeason",
-		"name": seasonEntry?.data?.title ?? `الموسم ${seasonNum}`,
-		"seasonNumber": seasonNum,
-		"url": new URL(`/tv/${slug}/season-${seasonNum}`, Astro.site ?? Astro.url.origin).href,
-		"partOfSeries": {
-			"@type": "TVSeries",
-			"name": series.title,
-			"url": new URL(`/tv/${slug}`, Astro.site ?? Astro.url.origin).href,
-		},
-	},
-	"partOfSeries": {
-		"@type": "TVSeries",
-		"name": series.title,
-		"url": new URL(`/tv/${slug}`, Astro.site ?? Astro.url.origin).href,
-	},
-};
 ---
 
 <CimaLayout
 	title={pageTitle}
-	description={ep.excerpt ?? `مشاهدة الحلقة ${episodeNum} من الموسم ${seasonNum} لمسلسل ${series.title}`}
+	description={`مشاهدة الحلقة ${episodeNum} من الموسم ${seasonNum} لمسلسل ${series.title}`}
 	image={posterUrl}
 	type="video.episode"
 	content={{ collection: "episodes", id: currentEpisode.data?.id ?? currentEpisode.id, slug: currentEpisode.id }}
@@ -139,39 +113,43 @@ const episodeSchema = {
 			]}
 		/>
 
+		<h1 class="mt-3 text-xl font-extrabold tracking-wide text-text md:text-3xl">{plainTitle(series.title)} – الموسم {seasonNum}، الحلقة {episodeNum}</h1>
+
 		<!-- Top Bar Navigation -->
-		<div class="flex items-center justify-between py-2 border-b border-[var(--color-border)] text-sm mb-4">
+		<div class="flex items-center justify-between py-2 border-b border-border text-sm mb-4">
 			<a
 				href={`/tv/${slug}/season-${seasonNum}`}
-				class="inline-flex items-center gap-1.5 text-[var(--color-text)] hover:text-white font-semibold transition-colors bg-[var(--color-fill)] hover:bg-[var(--color-brand)] px-3.5 py-1.5 rounded-full border border-[var(--color-border)]"
+				class="inline-flex items-center gap-1.5 text-text hover:text-white font-semibold transition-colors bg-fill hover:bg-brand px-3.5 py-1.5 rounded-full border border-border"
 			>
 				<span>⬅</span>
 				<span>الموسم {seasonNum}</span>
 			</a>
 
 			<div class="flex items-center gap-2">
-				<span class="text-xs md:text-sm font-bold text-[var(--color-text)] text-center leading-tight">
+				<span class="text-xs md:text-sm font-bold text-text text-center leading-tight">
 					{series.title}
-					<span class="text-[var(--color-text-secondary)] font-normal">
+					<span class="text-text-secondary font-normal">
 						— الموسم {seasonNum} — الحلقة {episodeNum}
 					</span>
 				</span>
 			</div>
 		</div>
 
-		<!-- Video.js Player (Deferred client:idle for optimal PageSpeed TBT & INP) -->
-		<div class="w-full my-4">
-			<VideoPlayer
-				client:idle
-				src={videoSrc}
-				poster={posterUrl}
-				subtitle={subtitleSrc}
-				title={pageTitle}
-			/>
-		</div>
+		<!-- Video.js click-to-load facade (player JS loads only on play) -->
+		{videoSrc && (
+			<div class="w-full my-4">
+				<VideoPlayer
+					src={videoSrc}
+					poster={posterUrl}
+					image={series.featured_image}
+					subtitle={subtitleSrc}
+					title={pageTitle}
+				/>
+			</div>
+		)}
 
 		<!-- Next / Previous Controls -->
-		<div class="flex items-center justify-between my-6 bg-[var(--color-surface)] border border-[var(--color-border)] p-3 rounded-xl shadow-sm">
+		<div class="flex items-center justify-between my-6 bg-surface border border-border p-3 rounded-xl shadow-sm">
 			{prevEpisode ? (
 				<Button
 					href={`/tv/${slug}/season-${seasonNum}/episode-${prevEpisode.data?.episode_number}`}
@@ -204,13 +182,13 @@ const episodeSchema = {
 		<!-- Episodes Quick Switch (تبديل سريع بين حلقات الموسم) -->
 		<section class="mb-10 w-full">
 			<div class="flex items-center justify-between mb-4">
-				<h2 class="text-base md:text-lg font-bold text-[var(--color-text)] flex items-center gap-2">
+				<h2 class="text-base md:text-lg font-bold text-text flex items-center gap-2">
 					<span>⚡</span>
 					<span>حلقات الموسم {seasonNum}</span>
 				</h2>
 				<a
 					href={`/tv/${slug}/season-${seasonNum}`}
-					class="text-xs md:text-sm font-semibold text-[var(--color-brand)] hover:underline flex items-center gap-1 transition-colors"
+					class="text-xs md:text-sm font-semibold text-brand hover:underline flex items-center gap-1 transition-colors"
 				>
 					<span>عرض كل الحلقات</span>
 					<span>←</span>
@@ -225,10 +203,10 @@ const episodeSchema = {
 						<a
 							href={`/tv/${slug}/season-${seasonNum}/episode-${itemEpNum}`}
 							aria-current={isCurrent ? "page" : undefined}
-							class={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
+							class={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition border ${
 								isCurrent
-									? "bg-[var(--color-brand)] text-[var(--color-on-brand)] border-[var(--color-brand)] shadow-md"
-									: "bg-[var(--color-surface)] text-[var(--color-text)] border-[var(--color-border)] hover:border-[var(--color-brand)] hover:bg-[var(--color-fill)]"
+									? "bg-brand text-on-brand border-brand shadow-md"
+									: "bg-surface text-text border-border hover:border-brand hover:bg-fill"
 							}`}
 						>
 							الحلقة {itemEpNum}
@@ -238,24 +216,11 @@ const episodeSchema = {
 			</div>
 		</section>
 
-		<!-- Episode Synopsis -->
-		{(ep.excerpt || ep.title) && (
-			<div class="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-5 my-6 shadow-sm" {...currentEpisode.edit}>
-				<h3 class="text-sm font-bold text-[var(--color-text)] mb-2 flex items-center gap-1.5" {...currentEpisode.edit?.title}>
-					<span>📝</span>
-					<span>نبذة عن أحداث هذه الحلقة:</span>
-				</h3>
-				<p class="text-[var(--color-text-secondary)] text-sm leading-relaxed" {...currentEpisode.edit?.excerpt}>
-					{ep.excerpt ?? ep.title}
-				</p>
-			</div>
-		)}
-
 		<!-- EmDash Default Comments Section -->
-		<section class="my-10 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 md:p-8 shadow-sm comments-container">
-			<div class="flex items-center gap-2 mb-6 border-b border-[var(--color-border)] pb-3">
+		<section class="my-10 bg-surface border border-border rounded-2xl p-6 md:p-8 shadow-sm comments-container">
+			<div class="flex items-center gap-2 mb-6 border-b border-border pb-3">
 				<span class="text-xl">💬</span>
-				<h2 class="text-lg md:text-xl font-bold text-[var(--color-text)]">
+				<h2 class="text-lg md:text-xl font-bold text-text">
 					مناقشات وتعليقات المشاهدين على الحلقة
 				</h2>
 			</div>
@@ -271,8 +236,8 @@ const episodeSchema = {
 				}}
 			/>
 
-			<div class="mt-8 pt-6 border-t border-[var(--color-border)]">
-				<h3 class="text-sm font-bold text-[var(--color-text)] mb-4">
+			<div class="mt-8 pt-6 border-t border-border">
+				<h3 class="text-sm font-bold text-text mb-4">
 					أضف تعليقك على الحلقة:
 				</h3>
 				<CommentForm
@@ -292,8 +257,5 @@ const episodeSchema = {
 				/>
 			</div>
 		</section>
-
-		<!-- Schema.org TVEpisode Structured Data -->
-		<script type="application/ld+json" set:html={JSON.stringify(episodeSchema)} />
 	</div>
 </CimaLayout>

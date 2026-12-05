@@ -1,6 +1,8 @@
 import type { APIRoute } from "astro";
 import { getEmDashCollection, getSiteSettings } from "emdash";
 
+import { parseEpisodeSlug } from "../lib/media";
+import { episodePageTitle, looksForeign, moviePageTitle } from "../lib/titles";
 import { getSiteLocale } from "../utils/locale";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 
@@ -11,7 +13,6 @@ interface FeedItem {
 	description: string;
 	category: string;
 	image?: string;
-	videoUrl?: string;
 }
 
 export const GET: APIRoute = async ({ site, url }) => {
@@ -41,48 +42,46 @@ export const GET: APIRoute = async ({ site, url }) => {
 		const cleanTitle = stripPrefix(m.title || movie.id, "فيلم");
 		const imgUrl = typeof m.featured_image === "string" ? m.featured_image : m.featured_image?.src;
 		feedItems.push({
-			title: `فيلم ${cleanTitle}`,
+			title: moviePageTitle({ title: m.title || movie.id, year: m.release, foreign: looksForeign(String(m.title ?? "")) }),
 			link: new URL(`/movies/${movie.id}`, siteUrl).href,
 			date: m.publishedAt ? new Date(m.publishedAt) : (m.created_at ? new Date(m.created_at) : new Date()),
 			description: m.excerpt || m.overview || `مشاهدة وتحميل فيلم ${cleanTitle} بجودة عالية Full HD أونلاين على ${siteTitle}`,
 			category: "أفلام",
 			image: imgUrl || undefined,
-			videoUrl: m.video || m.video_url || undefined,
 		});
 	}
 
 	// 3. إضافة الحلقات مع ربطها التلقائي بمسلسلاتها ومواسمها
 	for (const ep of rawEpisodes) {
 		const e = ep.data;
-		const matchedSeries = tvSeries.find((t: any) => ep.id.startsWith(t.id + "-")) ?? tvSeries[0];
-		const seriesSlug = matchedSeries?.id ?? "series";
-		const seriesTitle = stripPrefix(matchedSeries?.data?.title ?? "مسلسل", "مسلسل");
-		const seasonMatch = ep.id.match(/season-(\d+)/);
-		const seasonNumber = seasonMatch ? parseInt(seasonMatch[1], 10) : (e.season_number ?? 1);
+		// Slug convention "{series}-season-{n}-episode-{m}"; unknown series are skipped
+		// (never fall back to another series — that produced wrong links in the feed).
+		const parsed = parseEpisodeSlug(ep.id);
+		const matchedSeries = parsed ? tvSeries.find((t: any) => t.id === parsed.series) : undefined;
+		if (!parsed || !matchedSeries) continue;
+		const seriesSlug = matchedSeries.id;
+		const seriesTitle = stripPrefix(matchedSeries.data?.title ?? "مسلسل", "مسلسل");
+		const seasonNumber = parsed.season;
 		const episodeNumber = e.episode_number ?? 1;
-		const epTitle = e.title && !e.title.startsWith("الحلقة") && !e.title.startsWith("حلقة") ? e.title : "";
-		const fullEpTitle = `مسلسل ${seriesTitle} — الموسم ${seasonNumber} الحلقة ${episodeNumber}${epTitle ? ` (${epTitle})` : ""}`;
+		const fullEpTitle = episodePageTitle({ series: matchedSeries.data?.title ?? seriesTitle, season: seasonNumber, episode: episodeNumber, foreign: looksForeign(String(matchedSeries.data?.title ?? "")) });
 		const epLink = new URL(`/tv/${seriesSlug}/season-${seasonNumber}/episode-${episodeNumber}`, siteUrl).href;
 
-		const epImage = typeof e.featured_image === "string"
-			? e.featured_image
-			: (e.featured_image?.src || (typeof matchedSeries?.data?.featured_image === "string" ? matchedSeries.data.featured_image : matchedSeries?.data?.featured_image?.src));
+		const epImage = (typeof matchedSeries?.data?.featured_image === "string" ? matchedSeries.data.featured_image : matchedSeries?.data?.featured_image?.src);
 
 		feedItems.push({
 			title: fullEpTitle,
 			link: epLink,
 			date: e.publishedAt ? new Date(e.publishedAt) : (e.created_at ? new Date(e.created_at) : new Date()),
-			description: e.excerpt || e.overview || `مشاهدة الحلقة ${episodeNumber} من الموسم ${seasonNumber} لمسلسل ${seriesTitle} بجودة فائقة Full HD`,
+			description: `مشاهدة الحلقة ${episodeNumber} من الموسم ${seasonNumber} لمسلسل ${seriesTitle} بجودة فائقة Full HD`,
 			category: "حلقات المسلسلات",
 			image: epImage || undefined,
-			videoUrl: e.video || e.video_url || undefined,
 		});
 	}
 
 	// 4. ترتيب العناصر معاً زمنياً من الأحدث إلى الأقدم
 	feedItems.sort((a, b) => b.date.getTime() - a.date.getTime());
 
-	const siteLogoUrl = new URL("/favicon.svg", siteUrl).href;
+	const lastBuild = feedItems[0]?.date ?? new Date(0);
 
 	const itemsXml = feedItems
 		.map((item) => {
@@ -97,17 +96,14 @@ export const GET: APIRoute = async ({ site, url }) => {
 			const mediaContent = imgUrl
 				? `\n      <media:content url="${imgUrl}" medium="image" />`
 				: "";
-			const enclosure = item.videoUrl
-				? `\n      <enclosure url="${escapeXml(item.videoUrl)}" type="video/mp4" length="0"/>`
-				: "";
 
 			return `    <item>
       <title>${title}</title>
-      <link>${item.link}</link>
-      <guid isPermaLink="true">${item.link}</guid>
+      <link>${escapeXml(item.link)}</link>
+      <guid isPermaLink="true">${escapeXml(item.link)}</guid>
       <pubDate>${pubDate}</pubDate>
       <category>${escapeXml(item.category)}</category>
-      <description>${description}</description>${mediaThumbnail}${mediaContent}${enclosure}
+      <description>${description}</description>${mediaThumbnail}${mediaContent}
     </item>`;
 		})
 		.join("\n");
@@ -122,16 +118,9 @@ export const GET: APIRoute = async ({ site, url }) => {
     <link>${siteUrl.href}</link>
     <atom:link href="${new URL("/rss.xml", siteUrl).href}" rel="self" type="application/rss+xml"/>
     <language>${getSiteLocale() ?? "ar"}</language>
-    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+    <lastBuildDate>${lastBuild.toUTCString()}</lastBuildDate>
     <ttl>60</ttl>
     <generator>EmDash CMS</generator>
-    <managingEditor>noreply@ma3ak.top</managingEditor>
-    <webMaster>noreply@ma3ak.top</webMaster>
-    <image>
-      <url>${siteLogoUrl}</url>
-      <title>${escapeXml(siteTitle)}</title>
-      <link>${siteUrl.href}</link>
-    </image>
 ${itemsXml}
   </channel>
 </rss>`;

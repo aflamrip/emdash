@@ -21,8 +21,9 @@
 	],
 	// Sandboxed plugins require Worker Loader, available on Workers paid plans. Uncomment to enable:
 	// "worker_loaders": [{ "binding": "LOADER" }],
-	// General maintenance cron trigger
+	// General maintenance cron (scheduled publishing, backups, plugin tasks).
+	// Must match generalCron in src/worker.ts. Use "* * * * *" if you schedule entries to the minute.
 	"triggers": {
-		"crons": ["* * * * *"],
+		"crons": ["*/5 * * * *"],
 	},
 }

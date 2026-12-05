@@ -1,0 +1,105 @@
+---
+/**
+ * VideoPlayer (molecule) — click-to-load facade, ZERO framework JS.
+ *
+ * First paint is static HTML: a poster + play button inside a 16:9 box (no video
+ * bytes, no Video.js, no hydration, no CLS). A ~1 KB module script waits for the
+ * visitor's intent (hover / focus / touch to warm up, click to start) and only then
+ * dynamic-imports the official Video.js v10 elements:
+ *   import "@videojs/html/video/player";  import "@videojs/html/video/skin";
+ * and builds the documented markup:
+ *   <video-player poster><video-skin><video src playsinline><track/></video></video-skin></video-player>
+ */
+import Poster from "../atoms/Poster.astro";
+
+interface Props {
+	src: string;
+	/** absolute URL given to the Video.js element when playback starts */
+	poster?: string;
+	/** the same poster as an EmDash image object / URL: rendered responsively in the facade */
+	image?: any;
+	subtitle?: string;
+	title?: string;
+}
+
+const { src, poster, image, subtitle, title } = Astro.props;
+---
+
+<div class="vp my-4 w-full" data-vp data-src={src} data-poster={poster} data-subtitle={subtitle}>
+	{title && <p class="mb-2 truncate px-1 text-xs font-bold text-text" title={title}>{title}</p>}
+
+	<div class="video-player-container">
+		<button type="button" class="vp-play group" data-vp-play aria-label={title ? `تشغيل ${title}` : "تشغيل الفيديو"}>
+			{image ? (
+				<Poster image={image} alt="" priority width={960} height={540} sizes="(min-width:1024px) 60vw, 100vw" />
+			) : (
+				poster && <img src={poster} alt="" class="vp-poster" fetchpriority="high" decoding="async" />
+			)}
+			<span class="vp-scrim"></span>
+			<span class="vp-btn">
+				<svg class="vp-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+				<span class="vp-spinner" aria-hidden="true"></span>
+			</span>
+		</button>
+	</div>
+
+	<noscript>
+		<p class="mt-2 text-xs"><a class="text-brand underline" href={src} rel="noopener">تشغيل الفيديو مباشرة</a></p>
+	</noscript>
+</div>
+
+<script>
+	// Runs once per page (Astro bundles it), however many players there are.
+	let modules: Promise<unknown> | undefined;
+	const loadPlayer = () =>
+		(modules ??= Promise.all([import("@videojs/html/video/player"), import("@videojs/html/video/skin")]));
+
+	document.querySelectorAll<HTMLElement>("[data-vp]").forEach((root) => {
+		const button = root.querySelector<HTMLButtonElement>("[data-vp-play]");
+		const box = root.querySelector<HTMLElement>(".video-player-container");
+		if (!button || !box) return;
+
+		// Warm the chunk on intent so the click itself feels instant (still nothing on idle).
+		for (const evt of ["pointerenter", "focus", "touchstart"] as const) {
+			button.addEventListener(evt, () => void loadPlayer().catch(() => {}), { once: true, passive: true });
+		}
+
+		button.addEventListener("click", async () => {
+			if (button.dataset.loading) return;
+			button.dataset.loading = "true";
+			button.setAttribute("aria-busy", "true");
+			try {
+				await loadPlayer();
+			} catch {
+				delete button.dataset.loading;
+				button.removeAttribute("aria-busy");
+				return;
+			}
+
+			const { src, poster, subtitle } = root.dataset;
+			const player = document.createElement("video-player");
+			if (poster) player.setAttribute("poster", poster);
+			const skin = document.createElement("video-skin");
+			const video = document.createElement("video");
+			video.setAttribute("src", src ?? "");
+			video.setAttribute("playsinline", "");
+			video.setAttribute("preload", "auto");
+			if (subtitle) {
+				const track = document.createElement("track");
+				track.kind = "subtitles";
+				track.src = subtitle;
+				track.srclang = "ar";
+				track.label = "العربية";
+				track.default = true;
+				video.appendChild(track);
+			}
+			skin.appendChild(video);
+			player.appendChild(skin);
+			box.replaceChildren(player);
+
+			// The click is a user gesture: start playback and keep keyboard focus in the player.
+			video.play().catch(() => {});
+			video.focus({ preventScroll: true });
+		}, { once: true });
+	});
+</script>

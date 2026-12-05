@@ -1,0 +1,73 @@
+---
+/**
+ * Pagination (molecule) — plain links, zero JS, RTL-aware.
+ * Modes: explicit prevHref/nextHref (numeric or cursor), or the legacy
+ * basePath + cursor/nextCursor props used by the blog routes.
+ */
+interface Props {
+	prevHref?: string;
+	nextHref?: string;
+	page?: number;
+	totalPages?: number;
+	/** legacy cursor API */
+	basePath?: string;
+	cursor?: string;
+	nextCursor?: string;
+	prevLabel?: string;
+	nextLabel?: string;
+}
+
+const {
+	basePath,
+	cursor,
+	nextCursor,
+	page,
+	totalPages,
+	prevLabel = "السابق",
+	nextLabel = "التالي",
+} = Astro.props;
+
+const prevHref = Astro.props.prevHref ?? (cursor && basePath ? basePath : undefined);
+const nextHref =
+	Astro.props.nextHref ??
+	(nextCursor && basePath ? `${basePath}?cursor=${encodeURIComponent(nextCursor)}` : undefined);
+
+const btn =
+	"state-layer inline-flex items-center gap-2 rounded-full border border-border bg-surface px-5 py-2 text-sm font-bold text-text transition-colors hover:border-brand";
+---
+
+{
+	(prevHref || nextHref) && (
+		<nav class="mt-10 mb-14 flex flex-wrap items-center justify-between gap-3" aria-label="التنقل بين الصفحات">
+			{prevHref ? (
+				<a href={prevHref} rel="prev" class={btn}>
+					<svg class="size-4 rtl:-scale-x-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M19 12H5" />
+						<path d="m12 19-7-7 7-7" />
+					</svg>
+					{prevLabel}
+				</a>
+			) : (
+				<span />
+			)}
+
+			{page && totalPages && totalPages > 1 && (
+				<span class="text-xs text-muted">
+					صفحة {page} من {totalPages}
+				</span>
+			)}
+
+			{nextHref ? (
+				<a href={nextHref} rel="next" class={btn}>
+					{nextLabel}
+					<svg class="size-4 rtl:-scale-x-100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M5 12h14" />
+						<path d="m12 5 7 7-7 7" />
+					</svg>
+				</a>
+			) : (
+				<span />
+			)}
+		</nav>
+	)
+}

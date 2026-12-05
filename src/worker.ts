@@ -4,5 +4,5 @@ export { PluginBridge };
 
 export default {
 	...handler,
-	scheduled: createScheduledHandler(),
+	scheduled: createScheduledHandler({ generalCron: "*/5 * * * *" }),
 } satisfies ExportedHandler;

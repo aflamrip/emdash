@@ -11,8 +11,8 @@ const { title, icon = "🎬", viewAllHref } = Astro.props;
 
 <section class="mb-12 w-full">
 	<!-- Section Header -->
-	<div class="flex items-center justify-between mb-5 border-b border-[var(--color-border)] pb-3">
-		<h2 class="text-lg md:text-xl font-bold text-[var(--color-text)] flex items-center gap-2">
+	<div class="flex items-center justify-between mb-5 border-b border-border pb-3">
+		<h2 class="text-lg md:text-xl font-bold text-text flex items-center gap-2">
 			{icon && <span class="text-xl">{icon}</span>}
 			<span>{title}</span>
 		</h2>
@@ -20,7 +20,7 @@ const { title, icon = "🎬", viewAllHref } = Astro.props;
 		{viewAllHref && (
 			<a
 				href={viewAllHref}
-				class="text-xs md:text-sm font-bold text-[var(--color-brand)] hover:underline flex items-center gap-1.5 transition-colors group"
+				class="text-xs md:text-sm font-bold text-brand hover:underline flex items-center gap-1.5 transition-colors group"
 			>
 				<span>عرض الكل</span>
 				<span class="transition-transform group-hover:-translate-x-1">←</span>

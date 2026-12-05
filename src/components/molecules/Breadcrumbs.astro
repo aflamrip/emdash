@@ -33,10 +33,10 @@ const breadcrumbSchema = {
 };
 ---
 
-<nav aria-label="مسار التنقل الهرمي" class={`flex items-center text-xs md:text-sm text-[var(--color-text-secondary)] py-3 overflow-x-auto scrollbar-none ${className}`}>
+<nav aria-label="مسار التنقل الهرمي" class={`flex items-center text-xs md:text-sm text-text-secondary py-3 overflow-x-auto scrollbar-none ${className}`}>
 	<ol class="flex items-center gap-1.5 whitespace-nowrap">
 		<li>
-			<a href="/" class="hover:text-[var(--color-brand)] transition-colors flex items-center gap-1 text-[var(--color-text-secondary)] font-medium">
+			<a href="/" class="hover:text-brand transition-colors flex items-center gap-1 text-text-secondary font-medium">
 				<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
 					<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
 				</svg>
@@ -46,13 +46,13 @@ const breadcrumbSchema = {
 
 		{items.map((item, idx) => (
 			<li class="flex items-center gap-1.5">
-				<span class="text-[var(--color-muted)] opacity-60">/</span>
+				<span class="text-muted opacity-60">/</span>
 				{item.href && idx < items.length - 1 ? (
-					<a href={item.href} class="hover:text-[var(--color-brand)] transition-colors text-[var(--color-text-secondary)] font-medium">
+					<a href={item.href} class="hover:text-brand transition-colors text-text-secondary font-medium">
 						{item.label}
 					</a>
 				) : (
-					<span class="text-[var(--color-brand)] font-bold" aria-current="page">
+					<span class="text-brand font-bold" aria-current="page">
 						{item.label}
 					</span>
 				)}

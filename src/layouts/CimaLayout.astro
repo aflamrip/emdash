@@ -2,6 +2,7 @@
 import { getSiteSettingsWithCacheHint } from "emdash";
 import { EmDashHead, EmDashBodyStart, EmDashBodyEnd } from "emdash/ui";
 import { createPublicPageContext } from "emdash/page";
+import { Font, fontData } from "astro:assets";
 import Header from "../components/organisms/Header.astro";
 import Footer from "../components/organisms/Footer.astro";
 import "../styles/tokens.css";
@@ -9,43 +10,68 @@ import "../styles/theme.css";
 
 interface Props {
 	title: string;
-	description?: string;
-	image?: string;
+	/** Page-level title without the site name. */
+	pageTitle?: string | null;
+	description?: string | null;
+	image?: string | null;
+	/** Absolute canonical URL. Defaults to the clean path (no query string). */
+	canonical?: string | null;
+	/** e.g. "noindex, follow". Rendered once, by EmDashHead. */
+	robots?: string | null;
 	type?: "website" | "article" | "video.movie" | "video.tv_show" | "video.episode";
+	publishedTime?: string | null;
+	modifiedTime?: string | null;
+	author?: string | null;
 	content?: { collection: string; id: string; slug?: string | null };
-	robots?: string;
 }
 
 const {
 	title,
-	description = "مشاهدة أحدث الأفلام والمسلسلات العربية والأجنبية أونلاين بجودة عالية على معاك سيما",
+	pageTitle,
+	description,
 	image,
-	type = "website",
-	content,
+	canonical,
 	robots,
+	type = "website",
+	publishedTime,
+	modifiedTime,
+	author,
+	content,
 } = Astro.props;
 
-let siteTitle = "معاك سيما";
+const DEFAULT_DESCRIPTION =
+	"مشاهدة أحدث الأفلام والمسلسلات العربية والأجنبية أونلاين بجودة عالية على معاك سيما";
 
+let siteTitle = "معاك سيما";
 try {
 	const settingsResult = await getSiteSettingsWithCacheHint();
 	if (Astro.cache?.enabled) {
 		Astro.cache.set(settingsResult.cacheHint);
 	}
 	if (settingsResult.data?.title) siteTitle = settingsResult.data.title;
-} catch (e) {
-	// Fallback
+} catch {
+	// keep the default site title
 }
 
 const fullTitle = title.includes(siteTitle) ? title : `${title} | ${siteTitle}`;
+const imageUrl = image ? new URL(image, Astro.site ?? Astro.url.origin).href : undefined;
+const canonicalUrl =
+	canonical ?? new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin).href;
+
+// EmDashHead renders description, canonical, robots, og:*/twitter:* and the JSON-LD
+// graph exactly once from this context — no manual duplicates in <head>.
 const pageCtx = createPublicPageContext({
 	Astro,
 	kind: content ? "content" : "custom",
-	pageType: (type.startsWith("video.") ? "article" : type) as "website" | "article",
+	pageType: type === "article" ? "article" : "website",
 	title: fullTitle,
-	description,
-	image,
+	pageTitle: pageTitle ?? title,
+	description: description ?? DEFAULT_DESCRIPTION,
+	canonical: canonicalUrl,
+	image: imageUrl,
 	content,
+	seo: { ogImage: imageUrl, robots: robots ?? undefined },
+	articleMeta: { publishedTime, modifiedTime, author },
 	siteName: siteTitle,
 });
 ---
@@ -56,8 +82,8 @@ const pageCtx = createPublicPageContext({
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{fullTitle}</title>
-		<meta name="description" content={description} />
-		<meta name="robots" content={robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"} />
+		{/* Guard: if the font could not be resolved (offline dev, provider error) the site falls back to the system font instead of crashing. */}
+		{fontData["--font-arabic"] && <Font cssVariable="--font-arabic" preload={[{ subset: "arabic", weight: "400" }]} />}
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
 		<!-- EmDash Official Dark Mode Guide Head Script: reads cookie and sets class before first paint -->
@@ -72,43 +98,16 @@ const pageCtx = createPublicPageContext({
 			})();
 		</script>
 
-		<!-- EmDash manages: description, og:title, og:description, og:site_name, twitter:card, twitter:title, twitter:description, canonical (custom), JSON-LD WebSite -->
 		<EmDashHead page={pageCtx} />
-
-		<!-- Explicit overrides: canonical URL (clean path without query params), og:url, og:type, og:image, RSS discovery -->
-		<link rel="canonical" href={new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin).href} />
-		<meta property="og:url" content={new URL(Astro.url.pathname, Astro.site ?? Astro.url.origin).href} />
-		<meta property="og:type" content={type} />
-		{image && <meta property="og:image" content={image} />}
-		{image && <meta name="twitter:image" content={image} />}
-		{image && <meta name="twitter:card" content="summary_large_image" />}
 		<link rel="alternate" type="application/rss+xml" title={`${siteTitle} – آخر الإضافات`} href="/rss.xml" />
-
-		<!-- Schema.org WebSite — فقط على الصفحة الرئيسية مع SearchAction -->
-		{Astro.url.pathname === "/" && (
-			<script type="application/ld+json" set:html={JSON.stringify({
-				"@context": "https://schema.org",
-				"@type": "WebSite",
-				"name": siteTitle,
-				"description": description,
-				"url": new URL("/", Astro.site ?? Astro.url.origin).href,
-				"potentialAction": {
-					"@type": "SearchAction",
-					"target": {
-						"@type": "EntryPoint",
-						"urlTemplate": new URL("/search?q={search_term_string}", Astro.site ?? Astro.url.origin).href
-					},
-					"query-input": "required name=search_term_string"
-				}
-			})} />
-		)}
 	</head>
-	<body class="bg-[var(--color-bg)] text-[var(--color-text)] min-h-screen flex flex-col font-sans selection:bg-[var(--color-brand)] selection:text-[var(--color-on-brand)] transition-colors duration-300">
+	<body class="bg-bg text-text min-h-screen flex flex-col font-sans selection:bg-brand selection:text-on-brand">
 		<EmDashBodyStart page={pageCtx} />
 
+		<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-on-brand">تخطي إلى المحتوى</a>
 		<Header />
 
-		<main class="flex-1 w-full pb-16">
+		<main id="main" class="flex-1 w-full pb-16">
 			<slot />
 		</main>
 

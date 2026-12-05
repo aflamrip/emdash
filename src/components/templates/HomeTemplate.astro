@@ -1,0 +1,79 @@
+---
+/**
+ * HomeTemplate (template): the home page skeleton — three zero-JS rails.
+ * Data comes from the page; this template only lays it out.
+ */
+import CimaLayout from "../../layouts/CimaLayout.astro";
+import HorizontalRail from "../molecules/HorizontalRail.astro";
+import MediaCard from "../molecules/MediaCard.astro";
+import EpisodeCard from "../molecules/EpisodeCard.astro";
+
+interface Props {
+	movies: any[];
+	series: any[];
+	episodes: any[];
+}
+
+const { movies, series, episodes } = Astro.props;
+---
+
+<CimaLayout title="معاك سيما | مشاهدة أحدث الأفلام والمسلسلات أونلاين">
+	<div class="md3-container pt-6">
+		<header class="mb-8 border-b border-border pb-4">
+			<h1 class="text-xl font-black tracking-tight text-text md:text-2xl">
+				معاك سيما — مشاهدة أحدث الأفلام والمسلسلات العربية والأجنبية أونلاين
+			</h1>
+			<p class="mt-1.5 text-xs text-text-secondary md:text-sm">
+				دليلك الشامل لمشاهدة وتحميل أقوى الأفلام الحصرية وأحدث حلقات المسلسلات بأعلى جودة Full HD
+			</p>
+		</header>
+
+		{movies.length > 0 && (
+			<HorizontalRail title="أحدث الأفلام المضافة" icon="🔥" viewAllHref="/movies">
+				{movies.map((movie, idx) => (
+					<MediaCard
+						title={movie.data.title}
+						slug={movie.id}
+						type="movie"
+						image={movie.data.featured_image}
+						release={movie.data.release}
+						duration={movie.data.duration}
+						priority={idx < 2}
+						edit={movie.edit}
+					/>
+				))}
+			</HorizontalRail>
+		)}
+
+		{series.length > 0 && (
+			<HorizontalRail title="أحدث المسلسلات المضافة" icon="📺" viewAllHref="/tv">
+				{series.map((s) => (
+					<MediaCard
+						title={s.data.title}
+						slug={s.id}
+						type="tv"
+						image={s.data.featured_image}
+						release={s.data.release}
+						edit={s.edit}
+					/>
+				))}
+			</HorizontalRail>
+		)}
+
+		{episodes.length > 0 && (
+			<HorizontalRail title="أحدث الحلقات المضافة" icon="⚡" viewAllHref="/tv">
+				{episodes.map((ep) => (
+					<EpisodeCard
+						title={ep.data.title || `الحلقة ${ep.episodeNumber}`}
+						episodeNumber={ep.episodeNumber}
+						seasonNumber={ep.seasonNumber}
+						duration={ep.data.duration}
+						image={ep.seriesPoster}
+						seriesSlug={ep.seriesSlug}
+						seriesTitle={ep.seriesTitle}
+					/>
+				))}
+			</HorizontalRail>
+		)}
+	</div>
+</CimaLayout>

@@ -18,19 +18,19 @@ const {
 } = Astro.props;
 
 const baseStyles =
-	"inline-flex items-center justify-center font-bold rounded-full transition-all duration-200 cursor-pointer select-none gap-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--color-brand)]";
+	"inline-flex items-center justify-center font-bold rounded-full transition duration-200 cursor-pointer select-none gap-2 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand";
 
 const variantStyles: Record<string, string> = {
 	primary:
-		"bg-[var(--color-brand)] text-[var(--color-on-brand)] hover:bg-[var(--color-brand-hover)] shadow-md shadow-[var(--color-brand)]/25",
+		"bg-brand text-on-brand hover:bg-brand-hover shadow-md shadow-brand/25",
 	secondary:
-		"bg-[var(--color-fill)] text-[var(--color-text)] hover:bg-[var(--color-fill-strong)] border border-[var(--color-border)]",
+		"bg-fill text-text hover:bg-fill-strong border border-border",
 	tonal:
-		"bg-[var(--color-fill-strong)] text-[var(--color-text)] hover:bg-[var(--color-fill)]",
+		"bg-fill-strong text-text hover:bg-fill",
 	outline:
-		"bg-transparent border border-[var(--color-border)] text-[var(--color-text)] hover:border-[var(--color-brand)] hover:text-[var(--color-brand)]",
+		"bg-transparent border border-border text-text hover:border-brand hover:text-brand",
 	ghost:
-		"bg-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text)] hover:bg-[var(--color-fill)]",
+		"bg-transparent text-text-secondary hover:text-text hover:bg-fill",
 };
 
 const sizeStyles: Record<string, string> = {

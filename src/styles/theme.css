@@ -1,17 +1,15 @@
 @import "tailwindcss";
 
-/* Material Design 3 Next-Gen Responsive Layout Grid & Cinema Color Tokens */
-:root {
-	color-scheme: light dark;
-
-	/* Responsive Full-Width Variables */
-	--max-content-width: 100%;
-	--grid-columns: 12;
-	--grid-gutter: 1.25rem;
-	--grid-margin: 1rem;
-
-	/* EmDash Official Dark Mode Guide convention using light-dark() */
-	/* Palette derived from Ma3ak Cinema Neon Cyan artwork */
+/*
+ * Design tokens — single source of truth (Tailwind v4 @theme).
+ * `static` keeps every variable in the output even when it is only read via
+ * var() from plain CSS / <style> blocks, so the legacy `var(--color-*)` usages
+ * keep working AND utilities like bg-brand, text-muted, border-border exist.
+ * Colours use light-dark(); `:root.light` / `:root.dark` below pin color-scheme
+ * for the manual theme toggle (cookie-based, see layouts).
+ */
+@theme static {
+	/* Surfaces & text */
 	--color-bg: light-dark(#f8fafc, #060810);
 	--color-surface: light-dark(#ffffff, #0d1222);
 	--color-fill: light-dark(#f1f5f9, #131b31);
@@ -23,89 +21,74 @@
 	--color-border-subtle: light-dark(#f1f5f9, #151d33);
 	--color-border-strong: light-dark(#cbd5e1, #2b3959);
 
-	/* MD3 Surface Elevation Levels */
-	--md-sys-color-surface: light-dark(#ffffff, #060810);
-	--md-sys-color-surface-container-low: light-dark(#f8fafc, #0a0e1c);
-	--md-sys-color-surface-container: light-dark(#f1f5f9, #0f1426);
-	--md-sys-color-surface-container-high: light-dark(#e2e8f0, #161e38);
-	--md-sys-color-surface-container-highest: light-dark(#cbd5e1, #1e294b);
-
-	/* Ma3ak Cinema Electric Cyan Brand Tokens (Inspired by Artwork) */
-	--color-brand: light-dark(#0284c7, #00e5ff);
-	--color-brand-hover: light-dark(#0369a1, #38bdf8);
+	/* Brand. Light primary #0369a1 = 5.9:1 on white (AA); #0284c7 was ~4:1. */
+	--color-brand: light-dark(#0369a1, #00e5ff);
+	--color-brand-hover: light-dark(#075985, #38bdf8);
 	--color-on-brand: light-dark(#ffffff, #001524);
-	--color-brand-ring: rgba(0, 229, 255, 0.4);
-	--color-brand-glow: 0 0 20px rgba(0, 229, 255, 0.35);
 	--color-accent-gold: #f5c518;
 
-	/* Fonts: Arabic First */
+	/* Material Design 3 surface-container roles (elevation by tone) */
+	--color-surface-container-low: light-dark(#f8fafc, #0a0e1c);
+	--color-surface-container: light-dark(#f1f5f9, #0f1426);
+	--color-surface-container-high: light-dark(#e2e8f0, #161e38);
+	--color-surface-container-highest: light-dark(#cbd5e1, #1e294b);
+
+	/* Material Design 3 elevation levels 1–3 */
+	--shadow-md3-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+	--shadow-md3-2: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+	--shadow-md3-3: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15);
+}
+
+/* Arabic-first font stack; Astro's Fonts API provides --font-arabic via <Font /> */
+@theme inline {
+	--font-sans: var(--font-arabic), "Cairo", system-ui, sans-serif;
+}
+
+:root {
+	color-scheme: light dark;
+
+	/* Responsive full-width grid */
+	--max-content-width: 100%;
+	--grid-columns: 12;
+	--grid-gutter: 1.25rem;
+	--grid-margin: 1rem;
+
+	--color-brand-ring: color-mix(in srgb, var(--color-brand) 40%, transparent);
+	--glow-brand: 0 0 20px color-mix(in srgb, var(--color-brand) 35%, transparent);
+
 	--font-body: var(--font-arabic, "Cairo", system-ui, sans-serif);
 	--font-heading: var(--font-arabic, "Cairo", system-ui, sans-serif);
 
-	/* Smooth transitions */
+	/* Material Design 3 shape scale */
+	--md-shape-xs: 4px;
+	--md-shape-sm: 8px;
+	--md-shape-md: 12px;
+	--md-shape-lg: 16px;
+	--md-shape-xl: 28px;
+
+	/* Material Design 3 state-layer opacities */
+	--md-state-hover: 0.08;
+	--md-state-focus: 0.1;
+	--md-state-pressed: 0.1;
+
 	--transition-smooth: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 @media (min-width: 640px) {
-	:root {
-		--grid-margin: 1.5rem;
-	}
+	:root { --grid-margin: 1.5rem; }
 }
-
 @media (min-width: 1024px) {
-	:root {
-		--grid-margin: 2.25rem;
-	}
+	:root { --grid-margin: 2.25rem; }
 }
-
 @media (min-width: 1536px) {
-	:root {
-		--grid-margin: 3.5rem;
-	}
+	:root { --grid-margin: 3.5rem; }
 }
 
-/* Explicit theme class pins as per EmDash dark-mode guide with optimal light/dark contrast */
-:root.light {
-	color-scheme: light;
-	--color-bg: #f8fafc;
-	--color-surface: #ffffff;
-	--color-fill: #f1f5f9;
-	--color-fill-strong: #e2e8f0;
-	--color-text: #0f172a;
-	--color-text-secondary: #334155;
-	--color-muted: #475569;
-	--color-border: #e2e8f0;
-	--color-border-subtle: #f8fafc;
-	--color-border-strong: #cbd5e1;
-	--color-brand: #0284c7;
-	--color-brand-hover: #0369a1;
-	--color-on-brand: #ffffff;
-	--color-brand-glow: 0 0 15px rgba(2, 132, 199, 0.25);
-}
+/* Manual theme toggle: pin the scheme, light-dark() does the rest */
+:root.light { color-scheme: light; }
+:root.dark { color-scheme: dark; }
 
-:root.dark {
-	color-scheme: dark;
-	--color-bg: #060810;
-	--color-surface: #0d1222;
-	--color-fill: #131b31;
-	--color-fill-strong: #1b2645;
-	--color-text: #ffffff;
-	--color-text-secondary: #cbd5e1;
-	--color-muted: #94a3b8;
-	--color-border: #1e293b;
-	--color-border-subtle: #151d33;
-	--color-border-strong: #2b3959;
-	--color-brand: #00e5ff;
-	--color-brand-hover: #38bdf8;
-	--color-on-brand: #001524;
-	--color-brand-glow: 0 0 20px rgba(0, 229, 255, 0.35);
-}
-
-.text-muted {
-	color: var(--color-muted) !important;
-}
-
-/* EmDash Dark image variants handling */
+/* EmDash dark/light image variants */
 :root.dark .emdash-image--light,
 :root.light .emdash-image--dark {
 	display: none !important;
@@ -115,6 +98,26 @@
 	display: block !important;
 }
 
+/* Material Design 3 state layer: add `state-layer` to any interactive element */
+.state-layer {
+	position: relative;
+	isolation: isolate;
+}
+.state-layer::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: inherit;
+	background: currentColor;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 150ms ease-out;
+}
+.state-layer:hover::before { opacity: var(--md-state-hover); }
+.state-layer:focus-visible::before,
+.state-layer:active::before { opacity: var(--md-state-pressed); }
+
 /* Base Body Styles */
 html {
 	direction: rtl;
@@ -123,8 +126,7 @@ html {
 	color: var(--color-text);
 	font-family: var(--font-body);
 	scroll-behavior: smooth;
-	transition: background-color 0.3s ease, color 0.3s ease;
-}
+	}
 
 body {
 	min-height: 100vh;
@@ -197,50 +199,135 @@ body {
 	}
 }
 
-/* Skeleton Shimmer Animation (Material Design 3) */
+/*
+ * Skeleton (Material Design 3 "shimmer"): compositor-only animation
+ * (transform), no repaint of the card. The sheen sits behind the poster
+ * (img is z-10) so it disappears as soon as the image paints, and it is off
+ * for users who prefer reduced motion.
+ */
 @keyframes md3-shimmer {
-	0% {
-		background-position: -200% 0;
-	}
-	100% {
-		background-position: 200% 0;
-	}
+	to { transform: translateX(100%); }
 }
 
 .skeleton-shimmer {
-	background: linear-gradient(
-		90deg,
-		var(--color-fill) 25%,
-		var(--color-fill-strong) 50%,
-		var(--color-fill) 75%
-	);
-	background-size: 200% 100%;
-	animation: md3-shimmer 1.8s infinite;
+	position: relative;
+	overflow: hidden;
+	background-color: var(--color-fill);
 }
 
-/* Video Player Container */
+.skeleton-shimmer::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	transform: translateX(-100%);
+	background: linear-gradient(
+		90deg,
+		transparent,
+		color-mix(in srgb, var(--color-fill-strong) 80%, transparent),
+		transparent
+	);
+	animation: md3-shimmer 1.6s ease-in-out infinite;
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.skeleton-shimmer::after { animation: none; }
+	html { scroll-behavior: auto; }
+}
+
+/*
+ * Video player — responsive 16:9, Video.js v10 layout rules.
+ * Docs: width/height/aspect-ratio belong on <video-skin>; the box below only reserves
+ * space (no layout shift) so the facade and the real player occupy the same area.
+ *  - width: fills the column on phones/tablets;
+ *  - max-width: never taller than the viewport (landscape phones, ultra-wide monitors),
+ *    centred when capped. dvh follows mobile browser chrome; vh is the fallback.
+ */
 .video-player-container {
+	--vp-chrome: 5rem; /* space kept for header / safe margin */
 	position: relative;
 	width: 100%;
+	max-width: calc((100vh - var(--vp-chrome)) * 16 / 9);
+	max-width: calc((100dvh - var(--vp-chrome)) * 16 / 9);
+	min-width: min(100%, 16rem);
+	margin-inline: auto;
 	aspect-ratio: 16 / 9;
 	background-color: #000;
-	border-radius: 1rem;
+	border-radius: clamp(0.5rem, 2vw, 1rem);
 	overflow: hidden;
 	border: 1px solid var(--color-border);
-	box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.4), var(--color-brand-glow);
+	box-shadow: var(--shadow-md3-3, 0 4px 12px rgb(0 0 0 / 0.3));
+	contain: layout paint;
 }
 
 .video-player-container video-player,
 .video-player-container video-skin {
+	display: block;
 	width: 100%;
 	height: 100%;
-	display: block;
+}
+
+.video-player-container video-skin {
+	aspect-ratio: 16 / 9;
 }
 
 .video-player-container video {
 	width: 100%;
 	height: 100%;
 	object-fit: contain;
+}
+
+/* Facade (poster + play button) */
+.vp-play {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	background: #000;
+	cursor: pointer;
+}
+.vp-poster,
+.vp-play img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: 50% 25%; /* posters are portrait: keep faces in the 16:9 crop */
+}
+.vp-scrim {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(to top, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.15));
+	transition: opacity 150ms ease-out;
+}
+.vp-play:hover .vp-scrim { opacity: 0.7; }
+.vp-btn {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	display: grid;
+	place-items: center;
+	width: clamp(3.25rem, 10vw, 5rem);
+	height: clamp(3.25rem, 10vw, 5rem);
+	border-radius: 9999px;
+	background: var(--color-brand);
+	color: var(--color-on-brand);
+	box-shadow: var(--shadow-md3-3, 0 4px 12px rgb(0 0 0 / 0.3));
+	transition: transform 150ms ease-out;
+}
+.vp-play:hover .vp-btn { transform: scale(1.06); }
+.vp-play:focus-visible { outline: 3px solid var(--color-brand); outline-offset: -3px; }
+.vp-icon { width: 50%; height: 50%; }
+.vp-spinner { display: none; width: 40%; height: 40%; border: 3px solid currentColor; border-top-color: transparent; border-radius: 9999px; animation: vp-spin 0.8s linear infinite; }
+.vp-play[data-loading] .vp-icon { display: none; }
+.vp-play[data-loading] .vp-spinner { display: block; }
+@keyframes vp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+	.vp-spinner { animation-duration: 2.4s; }
+	.vp-btn, .vp-scrim { transition: none; }
 }
 
 /* EmDash Comments Component Theming & RTL Protection */
