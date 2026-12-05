@@ -9,7 +9,7 @@ export { LEGACY_SCHEMA, SITE_SCHEMA } from "./config.ts";
 export type { MoviesTvManagerOptions, SchemaMap } from "./config.ts";
 
 const PLUGIN_ID = "movies-tv-manager";
-const VERSION = "0.8.0";
+const VERSION = "0.9.0";
 const PACKAGE_NAME = "@ma3ak/movies-tv-manager";
 const ADMIN_ENTRY = `${PACKAGE_NAME}/admin`;
 const ELCINEMA_HOSTS = ["elcinema.com", "www.elcinema.com", "*.elcinema.com"];
@@ -58,10 +58,10 @@ export function createPlugin(options: MoviesTvManagerOptions = {}) {
 		admin: {
 			entry: ADMIN_ENTRY,
 			pages: [
+				// ElCinema import is the default way to add a movie or series, so it comes first.
+				...(resolved.importer ? [{ path: "/import", label: "استيراد من ElCinema", icon: "download-simple", group: "إدارة المحتوى" }] : []),
 				{ path: "/manager", label: "المسلسلات والمواسم والحلقات", icon: "television", group: "إدارة المحتوى" },
 				{ path: "/integrity", label: "فحص هيكل المسلسلات", icon: "tree-structure", group: "إدارة المحتوى" },
-				{ path: "/titles", label: "عناوين الصفحات", icon: "text-aa", group: "إدارة المحتوى" },
-				...(resolved.importer ? [{ path: "/import", label: "استيراد من ElCinema", icon: "download-simple", group: "إدارة المحتوى" }] : []),
 			],
 		},
 		...(resolved.structuredData || resolved.validatePublish
