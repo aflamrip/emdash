@@ -1,19 +1,15 @@
 /**
- * Page-title rules — ONE source of truth, imported by the plugin (importer preview) and by the
- * site (src/lib/titles.ts), so what you preview at import is exactly what the page shows.
+ * Title rules, applied by the plugin when it IMPORTS or CREATES content:
+ *   - no parentheses in any title;
+ *   - the release year follows the name, without brackets;
+ *   - " مترجم اون لاين" only for FOREIGN movies / series.
  *
- *  Arabic movie    فيلم اسد 2026 كامل
- *  Foreign movie   فيلم Crawlers 2026 مترجم
- *  Arabic series   مسلسل عنبر الموت كامل
- *  Arabic season   مسلسل عنبر الموت كامل العدد الموسم الثالث
- *  Arabic episode  مسلسل عنبر الموت الحلقة 1 الاولى            (+ "الموسم الثاني" from season 2 on)
- *  Foreign series  مسلسل Nocturne مترجم كامل
- *  Foreign season  مسلسل Dexter: Resurrection الموسم الثاني مترجم كامل
- *  Foreign episode مسلسل Dexter: Resurrection الموسم الثاني الحلقة 1 الاولى مترجمة
- *
- * Foreign works are named by their ORIGINAL (Latin) name; Arabic works by their Arabic name.
- * No parentheses anywhere. Movies carry the year; series, seasons and episodes do not.
+ * Two outputs:
+ *   entryTitle()  → the stored `title` field ("أوبنهايمر Oppenheimer" for foreign works, "درويش" for Arabic).
+ *   *PageTitle()  → the <title> text, written to the entry's SEO Title (the site reads it with getContentSeo()).
  */
+
+export const TRANSLATED_SUFFIX = "مترجم اون لاين";
 
 /** Remove round brackets (ASCII and full-width) and tidy the spaces they leave. */
 export function plainTitle(value: unknown): string {
@@ -23,104 +19,56 @@ export function plainTitle(value: unknown): string {
 		.trim();
 }
 
-const hasLatin = (s: string) => /[A-Za-z]/.test(s);
-const hasArabic = (s: string) => /[\u0600-\u06ff]/u.test(s);
-
-/** Heuristic for entries without category/country data: a Latin-letter title is treated as foreign. */
-export const looksForeign = (title: string) => hasLatin(title);
-
-/** "الضباب The Mist" → "The Mist"; "Dexter: Resurrection" stays; no Latin letters → unchanged. */
-export function latinName(value: unknown): string {
-	const tokens = plainTitle(value).split(" ").filter(Boolean);
-	const first = tokens.findIndex(hasLatin);
-	if (first < 0) return tokens.join(" ");
-	let last = tokens.length - 1;
-	while (last > first && !hasLatin(tokens[last]) && hasArabic(tokens[last])) last -= 1;
-	return tokens.slice(first, last + 1).join(" ");
-}
-
-/** The name used in page titles, without a leading "فيلم" / "مسلسل". */
-export function workName(title: unknown, foreign: boolean): string {
-	let name = foreign ? latinName(title) : plainTitle(title);
-	name = name.replace(/^(?:فيلم|مسلسل)\s+/u, "");
-	return name.trim();
-}
-
-/** Append the year unless the name already carries it. */
-export function withYear(name: string, year?: string | number | null): string {
+/** Append the year unless the title already carries it. */
+export function withYear(title: string, year?: string | number | null): string {
 	const y = String(year ?? "").match(/\d{4}/)?.[0];
-	if (!y) return name;
-	return new RegExp(`(^|\\s)${y}(\\s|$)`).test(name) ? name : `${name} ${y}`.trim();
+	if (!y) return title;
+	return new RegExp(`(^|\\s)${y}(\\s|$)`).test(title) ? title : `${title} ${y}`.trim();
 }
 
-/* ---------------- Arabic ordinals (spelled without hamza, as the site titles are) ---------------- */
-
-const UNITS_M = ["", "الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع", "العاشر"];
-const UNITS_F = ["", "الاولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة", "العاشرة"];
-const BASE_M = ["", "الحادي", "الثاني", "الثالث", "الرابع", "الخامس", "السادس", "السابع", "الثامن", "التاسع"];
-const BASE_F = ["", "الحادية", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة", "السابعة", "الثامنة", "التاسعة"];
-const TENS = ["", "", "العشرون", "الثلاثون", "الاربعون", "الخمسون", "الستون", "السبعون", "الثمانون", "التسعون"];
-
-/** 1..99 as an Arabic ordinal word; beyond that the plain number. */
-export function ordinalAr(n: number, gender: "m" | "f" = "m"): string {
-	if (!Number.isInteger(n) || n < 1) return String(n);
-	const f = gender === "f";
-	if (n <= 10) return (f ? UNITS_F : UNITS_M)[n];
-	if (n < 20) return `${(f ? BASE_F : BASE_M)[n - 10]} ${f ? "عشرة" : "عشر"}`;
-	if (n < 100) {
-		const unit = n % 10;
-		const tens = TENS[Math.floor(n / 10)];
-		return unit === 0 ? tens : `${(f ? BASE_F : BASE_M)[unit]} و${tens}`;
-	}
-	return String(n);
+export function withPrefix(title: string, prefix: string): string {
+	const t = title.trim();
+	return t === prefix || t.startsWith(`${prefix} `) ? t : `${prefix} ${t}`.trim();
 }
 
-/* ---------------- titles ---------------- */
-
-const TRANSLATED = "مترجم";
-
-export function moviePageTitle(o: { title: unknown; year?: string | number | null; foreign: boolean }): string {
-	return `فيلم ${withYear(workName(o.title, o.foreign), o.year)} ${o.foreign ? TRANSLATED : "كامل"}`.replace(/\s+/g, " ").trim();
-}
-
-export function seriesPageTitle(o: { title: unknown; foreign: boolean }): string {
-	return `مسلسل ${workName(o.title, o.foreign)} ${o.foreign ? `${TRANSLATED} كامل` : "كامل"}`.replace(/\s+/g, " ").trim();
-}
-
-export function seasonPageTitle(o: { series: unknown; season: number; foreign: boolean }): string {
-	const name = workName(o.series, o.foreign);
-	const season = `الموسم ${ordinalAr(o.season)}`;
-	return o.foreign ? `مسلسل ${name} ${season} ${TRANSLATED} كامل` : `مسلسل ${name} كامل العدد ${season}`;
-}
-
-/** Season 1 is not named (a one-season series reads naturally); from season 2 on it is, so titles stay unique. */
-export function episodePageTitle(o: { series: unknown; season: number; episode: number; foreign: boolean }): string {
-	const name = workName(o.series, o.foreign);
-	const season = o.season > 1 ? ` الموسم ${ordinalAr(o.season)}` : "";
-	return `مسلسل ${name}${season} الحلقة ${o.episode} ${ordinalAr(o.episode, "f")}${o.foreign ? ` ${TRANSLATED}ة` : ""}`.replace(/\s+/g, " ").trim();
-}
-
-/* ---------------- stored title + origin (importer) ---------------- */
+/** Heuristic only for entries with no country data: a Latin-letter title is treated as foreign. */
+export const looksForeign = (title: string) => /[A-Za-z]/.test(title);
 
 /**
- * Stored `title` field. Foreign works keep the Arabic name AND the original name, without brackets
- * ("الضباب The Mist") so admin lists stay readable; page titles then use only the Latin part.
+ * Stored title. Foreign works keep their original (Latin) name after the Arabic one — no brackets:
+ * ("أوبنهايمر", "Oppenheimer") → "أوبنهايمر Oppenheimer". Arabic works keep the Arabic name only.
  */
 export function entryTitle(opts: { title: string; originalTitle?: string | null; foreign: boolean }): string {
 	const ar = plainTitle(opts.title);
 	const orig = plainTitle(opts.originalTitle);
-	if (!opts.foreign || !orig || !hasLatin(orig)) return ar;
+	if (!opts.foreign || !orig || !/[A-Za-z]/.test(orig)) return ar;
 	if (ar.toLowerCase().includes(orig.toLowerCase())) return ar;
 	return `${ar} ${orig}`;
 }
+
+const watch = (s: string) => `مشاهدة ${s}`;
+
+export function workPageTitle(opts: { kind: "فيلم" | "مسلسل"; title: string; year?: string | number | null; foreign: boolean }): string {
+	const base = watch(withYear(withPrefix(plainTitle(opts.title), opts.kind), opts.year));
+	return opts.foreign ? `${base} ${TRANSLATED_SUFFIX}` : base;
+}
+
+/** "مشاهدة بريكنج باد Breaking Bad 2008 – الموسم 1، الحلقة 1" (no suffix for seasons / episodes). */
+export function episodePageTitle(opts: { series: string; year?: string | number | null; season: number; episode?: number }): string {
+	const name = withYear(plainTitle(opts.series), opts.year);
+	return watch(`${name} – الموسم ${opts.season}${opts.episode ? `، الحلقة ${opts.episode}` : ""}`);
+}
+
+/** Series title as stored: used to build season/episode names ("بريكنج باد Breaking Bad الموسم 1"). */
+export const seriesName = plainTitle;
 
 /** Arab countries by ISO 3166-1 alpha-2 (the codes ElCinema uses in /index/work/country/{code}). */
 export const ARAB_COUNTRIES = new Set(["dz", "bh", "km", "dj", "eg", "iq", "jo", "kw", "lb", "ly", "mr", "ma", "om", "ps", "qa", "sa", "so", "sd", "sy", "tn", "ae", "ye"]);
 
 /**
  * Origin from ElCinema's country / language links. Arabic when any production country is Arab or
- * the language is Arabic; foreign when origin data exists and neither is Arabic; null when the page
- * gave no origin at all (the importer then asks the editor).
+ * the language is Arabic; foreign when country/language data exists and neither is Arabic;
+ * null when the page gave no origin at all (the importer then asks the editor).
  */
 export function foreignFromOrigin(countries: string[], languages: string[]): boolean | null {
 	const c = countries.map((x) => x.toLowerCase());
@@ -132,13 +80,3 @@ export function foreignFromOrigin(countries: string[], languages: string[]): boo
 /** Category term slugs of the site seed. */
 export const categorySlug = (collection: "movies" | "tv", foreign: boolean) =>
 	`${collection === "movies" ? "movies" : "series"}-${foreign ? "foreign" : "arabic"}`;
-
-/** Foreign when a category term says so (slug or label); title script only when there is no category. */
-export function isForeignWork(input: { categories?: Array<{ slug?: string; label?: string }>; title?: string }): boolean {
-	for (const c of input.categories ?? []) {
-		const key = `${c.slug ?? ""} ${c.label ?? ""}`.toLowerCase();
-		if (/foreign|أجنب|مترجم/.test(key)) return true;
-		if (/arabic|عرب/.test(key)) return false;
-	}
-	return looksForeign(input.title ?? "");
-}

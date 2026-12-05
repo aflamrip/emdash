@@ -158,6 +158,14 @@ test("default episode duration: validation, season over series, rows keep explic
 	assert.deepEqual(withDefaultDuration(rows, null), rows);
 });
 
+import { findSeoTitle } from "../src/shared/seo-verify.ts";
+test("seo verification: finds the saved SEO title in any envelope, else undefined", () => {
+	assert.equal(findSeoTitle({ data: { item: { id: "1", seo: { title: "T" } } } }), "T");
+	assert.equal(findSeoTitle({ item: { data: { seo: { title: "X", description: "d" } } } }), "X");
+	assert.equal(findSeoTitle({ data: { item: { id: "1", data: { title: "no seo here" } } } }), undefined);
+	assert.equal(findSeoTitle({ item: { seo: { description: "only" } } }), undefined);
+	assert.equal(findSeoTitle(null), undefined);
+});
 test("titles: brackets never reach stored series/season/episode names", () => {
 	assert.equal(seasonTitle("بريكنج باد (Breaking Bad)", 2), "بريكنج باد Breaking Bad الموسم 2");
 	assert.equal(episodeTitle("بريكنج باد (Breaking Bad)", 5), "بريكنج باد Breaking Bad الحلقة 5");

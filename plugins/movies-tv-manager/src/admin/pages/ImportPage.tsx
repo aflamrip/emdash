@@ -1,12 +1,13 @@
 import * as React from "react";
 import { Button, Loader } from "@cloudflare/kumo";
 import { createEntry, errorText, getEntry, idOf, listAll, loadConfig, loadFieldSlugs, pluginPost, publishEntry, setEpisodeDefault, unwrap, getItem, type Json } from "../lib/api.ts";
+import { SEO_NOT_SAVED_NOTE, createEntryWithSeo } from "../lib/seo.ts";
 import { Field, Notice, inputClass } from "../lib/ui.tsx";
 import { nameKey } from "../../shared/text.ts";
 import { personSlug, seasonSlug, slugifyAscii } from "../../shared/slug.ts";
 import { normalizeSeriesTitle, seasonTitle } from "../../shared/titles.ts";
 import { pickFields } from "../../shared/fields.ts";
-import { categorySlug, entryTitle, looksForeign, moviePageTitle, plainTitle, seriesPageTitle } from "../../shared/seo-titles.ts";
+import { categorySlug, entryTitle, episodePageTitle, looksForeign, plainTitle, workPageTitle } from "../../shared/seo-titles.ts";
 
 interface Person {
 	name: string;
@@ -90,11 +91,11 @@ async function ensurePeople(people: Person[]): Promise<{ ids: Map<string, string
 	return { ids, notes };
 }
 
-async function createWithSlugFallback(collection: string, body: Json, candidates: string[]): Promise<Json> {
+async function createWithSlugFallback(collection: string, body: Json, candidates: string[], seoTitle: string): Promise<{ entry: Json; seoSaved: boolean }> {
 	let last: unknown;
 	for (const slug of candidates) {
 		try {
-			return await createEntry(collection, { ...body, slug });
+			return await createEntryWithSeo(collection, { ...body, slug }, seoTitle);
 		} catch (e) {
 			last = e;
 			if (!/slug|exist|conflict|duplicate|409|مستخدم|موجود/i.test(errorText(e))) throw e;
@@ -175,7 +176,12 @@ export function ImportPage() {
 				if (!parent?.slug) throw new Error("المسلسل المختار بلا slug.");
 				const n = work.seasonHint;
 				const sPicked = pickFields("seasons", { title: seasonTitle(parent.title, n), season_number: n, release: work.release }, await loadFieldSlugs("seasons"));
-				const created = await createEntry("seasons", { data: sPicked.data, slug: seasonSlug(parent.slug, n), draft: true, references: { [schema.seasons.tv]: [parent.id] } });
+				const { entry: created, seoSaved } = await createEntryWithSeo(
+					"seasons",
+					{ data: sPicked.data, slug: seasonSlug(parent.slug, n), draft: true, references: { [schema.seasons.tv]: [parent.id] } },
+					episodePageTitle({ series: parent.title, year: parent.release, season: n }),
+				);
+				if (!seoSaved) notes.push(SEO_NOT_SAVED_NOTE);
 				const sid = idOf(created);
 				if (!sid) throw new Error("لم يُرجع EmDash معرّف الموسم الجديد.");
 				if (work.duration) await setEpisodeDefault("seasons", sid, work.duration).catch(() => notes.push("تعذر حفظ مدة الحلقة الافتراضية للموسم."));
@@ -212,12 +218,14 @@ export function ImportPage() {
 			const seriesMinutes = collection === "tv" ? work.duration : null;
 			const base = slugifyAscii(work.originalTitle || work.title) || `${collection}-${work.sourceId}`;
 			const candidates = [base, ...(work.release ? [`${base}-${work.release}`] : []), `${base}-${work.sourceId}`];
-			const pageTitle = collection === "movies" ? moviePageTitle({ title: finalTitle, year: work.release, foreign }) : seriesPageTitle({ title: finalTitle, foreign });
-			const entry = await createWithSlugFallback(
+			const seoTitle = workPageTitle({ kind: collection === "movies" ? "فيلم" : "مسلسل", title: finalTitle, year: work.release, foreign });
+			const { entry, seoSaved } = await createWithSlugFallback(
 				collection,
 				{ data: picked.data, draft: true, references: { [fields.director]: directorIds, [fields.cast]: castIds } },
 				candidates,
+				seoTitle,
 			);
+			if (!seoSaved) notes.push(SEO_NOT_SAVED_NOTE);
 			const id = idOf(entry);
 			if (!id) throw new Error("لم يُرجع EmDash معرّف السجل الجديد.");
 			if (seriesMinutes) await setEpisodeDefault("tv", id, seriesMinutes).catch(() => notes.push("تعذر حفظ مدة الحلقة الافتراضية."));
@@ -229,7 +237,7 @@ export function ImportPage() {
 			await pluginPost("elcinema/remember", { sourceId: work.sourceId, collection, entryId: id }).catch(() => notes.push("تعذر حفظ علامة المصدر؛ راجع السجل قبل إعادة الاستيراد."));
 
 			setCreated({ collection, id });
-			setMessage(`تم إنشاء «${finalTitle}» كمسودة (${collection === "movies" ? "فيلم" : "مسلسل"}، ${foreign ? "أجنبي" : "عربي"}).${seriesMinutes ? ` مدة الحلقة الافتراضية ${seriesMinutes} دقيقة.` : ""} عنوان الصفحة: «${pageTitle}». راجع البيانات ثم انشره.${notes.length ? ` — ${notes.join(" — ")}` : ""}`);
+			setMessage(`تم إنشاء «${finalTitle}» كمسودة (${collection === "movies" ? "فيلم" : "مسلسل"}، ${foreign ? "أجنبي" : "عربي"}).${seriesMinutes ? ` مدة الحلقة الافتراضية ${seriesMinutes} دقيقة.` : ""} عنوان الصفحة: «${seoTitle}». راجع البيانات ثم انشره.${notes.length ? ` — ${notes.join(" — ")}` : ""}`);
 		} catch (e) {
 			setError(`${errorText(e)}${notes.length ? ` (${notes.join(" — ")})` : ""}`);
 		} finally {
@@ -291,7 +299,7 @@ export function ImportPage() {
 							</Field>
 							{work.foreign === null && <Notice kind="warn">لم يُعثر على بلد الإنتاج أو اللغة في الصفحة؛ اختر الأصل بنفسك.</Notice>}
 							<p className="text-xs text-kumo-subtle">
-								عنوان السجل: «{shownTitle}» · عنوان الصفحة: «{preview.collection === "movies" ? moviePageTitle({ title: shownTitle, year: work.release, foreign }) : seriesPageTitle({ title: shownTitle, foreign })}»
+								عنوان السجل: «{shownTitle}» · عنوان الصفحة: «{workPageTitle({ kind: preview.collection === "movies" ? "فيلم" : "مسلسل", title: shownTitle, year: work.release, foreign })}»
 							</p>
 						</div>
 					)}
