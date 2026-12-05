@@ -6,7 +6,6 @@ import Badge from "../../../components/atoms/Badge.astro";
 import SeasonsList from "../../../components/organisms/SeasonsList.astro";
 import Poster from "../../../components/atoms/Poster.astro";
 import { absoluteUrl, imageSrc, withPrefix } from "../../../lib/media";
-import { isForeignWork, plainTitle, seriesPageTitle } from "../../../lib/titles";
 import HorizontalRail from "../../../components/molecules/HorizontalRail.astro";
 import MediaCard from "../../../components/molecules/MediaCard.astro";
 import {
@@ -116,9 +115,9 @@ const series = tvEntry.data;
 const posterSrcRaw = imageSrc(series.featured_image);
 const posterSrc = posterSrcRaw ? absoluteUrl(posterSrcRaw, Astro.site, Astro.url.origin) : undefined;
 
-const displayTitle = withPrefix(plainTitle(series.title), "مسلسل");
+const displayTitle = withPrefix(series.title, "مسلسل");
 const seoTitle = ((getContentSeo(tvEntry) as any)?.title ?? "").trim();
-const pageTitle = seoTitle || seriesPageTitle({ title: series.title, foreign: isForeignWork({ categories: categoryTerms, title: series.title }) });
+const pageTitle = seoTitle || `${displayTitle} – المواسم والحلقات`;
 const settings = await getSiteSettings().catch(() => null);
 const seo = getSeoMeta(tvEntry, {
 	siteTitle: settings?.title ?? "معاك سيما",
@@ -208,10 +207,10 @@ const description = seo.description ?? series.excerpt ?? undefined;
 
 					<!-- Story Synopsis -->
 					<div class="border-t border-border pt-4 mb-4">
-						<h2 class="text-sm font-bold text-text mb-1.5 flex items-center gap-1.5">
+						<h3 class="text-sm font-bold text-text mb-1.5 flex items-center gap-1.5">
 							<span>📖</span>
 							<span>قصة المسلسل:</span>
-						</h2>
+						</h3>
 						<p class="text-text-secondary text-sm leading-relaxed">
 							{series.excerpt ?? "لا توجد قصة متاحة."}
 						</p>

@@ -36,7 +36,6 @@ export default defineConfig({
 		"/people": { maxAge: 600, swr: 3600, tags: ["people", "all"] },
 		"/people/[slug]": { maxAge: 600, swr: 3600, tags: ["people", "movies", "tv", "all"] },
 		"/sitemap-episodes.xml": { maxAge: 3600, swr: 86400, tags: ["episodes", "all"] },
-		"/sitemap-archives.xml": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "all"] },
 		"/sitemap-seasons.xml": { maxAge: 3600, swr: 86400, tags: ["seasons", "all"] },
 		"/sitemap-video.xml": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "episodes", "all"] },
 	},
@@ -108,7 +107,7 @@ export default defineConfig({
 			subsets: ["arabic", "latin"],
 			// Static weights (the combination Astro resolves most reliably from Google).
 			// Variable range alternative once everything works: weights: ["400 900"]
-			weights: [400, 600, 700, 800],
+			weights: [400, 500, 600, 700, 800],
 			styles: ["normal"],
 			fallbacks: ["system-ui", "sans-serif"],
 		},
