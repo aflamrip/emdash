@@ -1,7 +1,9 @@
 import * as React from "react";
 import { Button, Loader } from "@cloudflare/kumo";
-import { createEntry, deleteEntry, errorText, getEntry, getEpisodeDefault, getItem, idOf, loadConfig, publishEntry, setEpisodeDefault, unpublishEntry, updateEntry, type Json } from "../lib/api.ts";
+import { deleteEntry, errorText, getEntry, getEpisodeDefault, getItem, idOf, loadConfig, publishEntry, setEpisodeDefault, unpublishEntry, updateEntry, type Json } from "../lib/api.ts";
+import { SEO_NOT_SAVED_NOTE, createEntryWithSeo } from "../lib/seo.ts";
 import { Field, Notice, inputClass, statusLabel } from "../lib/ui.tsx";
+import { episodePageTitle } from "../../shared/seo-titles.ts";
 import { readRefPage } from "../../shared/refs.ts";
 import { assignEpisodeNumbers, parseEpisodeCreate, parseLinkUpdate, type EpisodeCreateRow, type LinkUpdateRow } from "../../shared/csv.ts";
 import { fromTemplate } from "../../shared/episodes.ts";
@@ -16,6 +18,8 @@ interface Series {
 	title: string;
 	slug: string;
 	status: string;
+	/** release year, used in the page titles */
+	year: string;
 }
 interface Season {
 	id: string;
@@ -83,7 +87,7 @@ export function SeasonsManager({ seriesId, compact = false }: { seriesId: string
 			setSchema(cfg.schema);
 			const payload = await getEntry("tv", seriesId);
 			const item = getItem(payload) ?? {};
-			setSeries({ id: seriesId, title: String(item.data?.title ?? ""), slug: String(item.slug ?? ""), status: String(item.status ?? "") });
+			setSeries({ id: seriesId, title: String(item.data?.title ?? ""), slug: String(item.slug ?? ""), status: String(item.status ?? ""), year: String(item.data?.release ?? "") });
 			const page = readRefPage(payload, cfg.schema.tv.seasons);
 			const rows = await inBatches(page.entries.slice(0, 50), async (ref): Promise<Season> => {
 				const it = getItem(await getEntry("seasons", ref.id)) ?? {};
@@ -134,7 +138,22 @@ export function SeasonsManager({ seriesId, compact = false }: { seriesId: string
 	}, [seasonId]);
 	React.useEffect(() => setDefInput(defMinutes ? String(defMinutes) : ""), [defMinutes]);
 
+	// New seasons / episodes also get their page title written to the SEO Title (verified on the first write).
+	const seoMiss = React.useRef(false);
+	const seoNote = () => (seoMiss.current ? ` — ${SEO_NOT_SAVED_NOTE}` : "");
+	const makeSeason = async (n: number, body: Json) => {
+		const r = await createEntryWithSeo("seasons", body, episodePageTitle({ series: series?.title ?? "", year: series?.year, season: n }));
+		if (!r.seoSaved) seoMiss.current = true;
+		return r.entry;
+	};
+	const makeEpisode = async (n: number, body: Json) => {
+		const r = await createEntryWithSeo("episodes", body, episodePageTitle({ series: series?.title ?? "", year: series?.year, season: season?.number ?? 1, episode: n }));
+		if (!r.seoSaved) seoMiss.current = true;
+		return r.entry;
+	};
+
 	const run = async (label: string, fn: () => Promise<string>) => {
+		seoMiss.current = false;
 		setBusy(label);
 		setError("");
 		setMessage("");
@@ -155,14 +174,14 @@ export function SeasonsManager({ seriesId, compact = false }: { seriesId: string
 			const n = Number(newSeason);
 			if (!Number.isSafeInteger(n) || n <= 0) throw new Error("رقم الموسم يجب أن يكون عددًا صحيحًا موجبًا.");
 			if (seasons.some((s) => s.number === n)) throw new Error(`الموسم ${n} موجود بالفعل.`);
-			const created = await createEntry("seasons", {
+			const created = await makeSeason(n, {
 				data: { title: seasonTitle(series.title, n), season_number: n },
 				slug: seasonSlug(series.slug, n),
 				draft: true,
 				references: { [schema.seasons.tv]: [series.id] },
 			});
 			await loadSeasons(idOf(created));
-			return `أُنشئ الموسم ${n} كمسودة.`;
+			return `أُنشئ الموسم ${n} كمسودة.${seoNote()}`;
 		});
 
 	const removeSeason = () =>
@@ -187,7 +206,7 @@ export function SeasonsManager({ seriesId, compact = false }: { seriesId: string
 			const typed = one.duration ? Number(one.duration) : undefined;
 			if (one.duration && (!Number.isSafeInteger(typed) || (typed as number) <= 0)) throw new Error("المدة بالدقائق عدد صحيح موجب.");
 			const duration = typed ?? defMinutes ?? undefined;
-			await createEntry("episodes", {
+			await makeEpisode(n, {
 				data: { title: episodeTitle(series.title, n), episode_number: n, ...(one.video ? { video: one.video } : {}), ...(one.subtitle ? { subtitle: one.subtitle } : {}), ...(duration ? { duration } : {}) },
 				slug: episodeSlug(series.slug, season.number, n),
 				draft: true,
@@ -195,7 +214,7 @@ export function SeasonsManager({ seriesId, compact = false }: { seriesId: string
 			});
 			setOne({ number: String(n + 1), video: "", subtitle: "", duration: "" });
 			await loadEpisodes();
-			return `أُنشئت الحلقة ${n} كمسودة${one.video ? "" : " (بلا فيديو — لن تُنشر قبل إضافته)"}.`;
+			return `أُنشئت الحلقة ${n} كمسودة${one.video ? "" : " (بلا فيديو — لن تُنشر قبل إضافته)"}.${seoNote()}`;
 		});
 
 	/* ---------- manual: edit / publish / delete a row ---------- */
@@ -268,7 +287,7 @@ export function SeasonsManager({ seriesId, compact = false }: { seriesId: string
 				if (mode !== "update") {
 					for (const r of createRows.rows) {
 						const n = r.episodeNumber as number;
-						await createEntry("episodes", {
+						await makeEpisode(n, {
 							data: { title: episodeTitle(series.title, n), episode_number: n, video: r.video, ...(r.subtitle ? { subtitle: r.subtitle } : {}), ...((r.duration ?? defMinutes) ? { duration: r.duration ?? defMinutes } : {}) },
 							slug: episodeSlug(series.slug, season.number, n),
 							draft: true,
@@ -294,7 +313,7 @@ export function SeasonsManager({ seriesId, compact = false }: { seriesId: string
 			}
 			setCsv("");
 			await loadEpisodes();
-			return mode !== "update" ? `أُنشئت ${done} حلقة كمسودات. راجعها ثم انشرها.` : `حُدّثت ${done} حلقة${publishAfter ? " (المنشورة منها نُشر تعديلها)" : ""}.`;
+			return mode !== "update" ? `أُنشئت ${done} حلقة كمسودات. راجعها ثم انشرها.${seoNote()}` : `حُدّثت ${done} حلقة${publishAfter ? " (المنشورة منها نُشر تعديلها)" : ""}.`;
 		});
 
 	/* ---------- default episode duration ---------- */
