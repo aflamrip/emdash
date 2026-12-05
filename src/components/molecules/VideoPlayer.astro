@@ -10,14 +10,19 @@
  * and builds the documented markup:
  *   <video-player poster><video-skin><video src playsinline><track/></video></video-skin></video-player>
  */
+import Poster from "../atoms/Poster.astro";
+
 interface Props {
 	src: string;
+	/** absolute URL given to the Video.js element when playback starts */
 	poster?: string;
+	/** the same poster as an EmDash image object / URL: rendered responsively in the facade */
+	image?: any;
 	subtitle?: string;
 	title?: string;
 }
 
-const { src, poster, subtitle, title } = Astro.props;
+const { src, poster, image, subtitle, title } = Astro.props;
 ---
 
 <div class="vp my-4 w-full" data-vp data-src={src} data-poster={poster} data-subtitle={subtitle}>
@@ -25,7 +30,11 @@ const { src, poster, subtitle, title } = Astro.props;
 
 	<div class="video-player-container">
 		<button type="button" class="vp-play group" data-vp-play aria-label={title ? `تشغيل ${title}` : "تشغيل الفيديو"}>
-			{poster && <img src={poster} alt="" class="vp-poster" fetchpriority="high" decoding="async" />}
+			{image ? (
+				<Poster image={image} alt="" priority width={960} height={540} sizes="(min-width:1024px) 60vw, 100vw" />
+			) : (
+				poster && <img src={poster} alt="" class="vp-poster" fetchpriority="high" decoding="async" />
+			)}
 			<span class="vp-scrim"></span>
 			<span class="vp-btn">
 				<svg class="vp-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>

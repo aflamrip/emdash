@@ -4,7 +4,8 @@ import Poster from "../../../../components/atoms/Poster.astro";
 import { imageSrc } from "../../../../lib/media";
 import Breadcrumbs from "../../../../components/molecules/Breadcrumbs.astro";
 import Badge from "../../../../components/atoms/Badge.astro";
-import { getContentSeo, getEmDashEntry } from "emdash";
+import { getContentSeo, getEmDashEntry, getEntryTerms } from "emdash";
+import { isForeignWork, plainTitle, seasonPageTitle } from "../../../../lib/titles";
 
 const { slug, season: seasonParam } = Astro.params;
 const seasonNum = parseInt(seasonParam ?? "1", 10);
@@ -76,7 +77,9 @@ const posterSrc = posterSrcRaw ? new URL(posterSrcRaw, Astro.site ?? Astro.url.o
 
 // SEO Title saved on the season (plugin / SEO panel) wins; otherwise the default pattern.
 const seoTitle = ((getContentSeo(seasonEntry) as any)?.title ?? "").trim();
-const pageTitle = seoTitle || `مسلسل ${series.title} – الموسم ${seasonNum} `;
+const seriesTerms = await getEntryTerms("tv", tvEntry.data.id).catch(() => []);
+const foreign = isForeignWork({ categories: seriesTerms.filter((t: any) => t.name === "category"), title: series.title });
+const pageTitle = seoTitle || seasonPageTitle({ series: series.title, season: seasonNum, foreign });
 
 // ---- all seasons of this series (for the "other seasons" navigation)
 const seasonNumberOf = (s: any): number => Number(s.data?.season_number) || Number(String(s.id).match(/season-(\d+)$/)?.[1]) || 0;
@@ -126,7 +129,7 @@ const totalLabel = totalMinutes >= 60 ? `${Math.floor(totalMinutes / 60)} ساع
 				</div>
 
 				<div class="flex flex-1 flex-col justify-start">
-					<h1 class="text-xl font-extrabold tracking-wide text-text md:text-3xl">{series.title} – الموسم {seasonNum}</h1>
+					<h1 class="text-xl font-extrabold tracking-wide text-text md:text-3xl">{plainTitle(series.title)} – الموسم {seasonNum}</h1>
 
 					<a href={`/tv/${slug}`} class="mb-3 mt-2 inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-brand hover:underline">
 						<span aria-hidden="true">→</span>

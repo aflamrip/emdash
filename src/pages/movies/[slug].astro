@@ -10,6 +10,7 @@ import Poster from "../../components/atoms/Poster.astro";
 import { Comments, CommentForm } from "emdash/ui/comments";
 import { getContentSeo, getEmDashEntry, getEntryTerms, getEntriesByTerm, getSeoMeta, getSiteSettings } from "emdash";
 import { absoluteUrl, imageSrc, withPrefix } from "../../lib/media";
+import { isForeignWork, moviePageTitle, plainTitle } from "../../lib/titles";
 
 const { slug } = Astro.params;
 if (!slug) {
@@ -56,11 +57,13 @@ const posterSrcRaw = imageSrc(movie.featured_image);
 const posterSrc = posterSrcRaw ? absoluteUrl(posterSrcRaw, Astro.site, Astro.url.origin) : undefined;
 const videoSrc: string | undefined = movie.video || undefined;
 const subtitleSrc: string | undefined = movie.subtitle || undefined;
-const displayTitle = withPrefix(movie.title, "فيلم");
+const displayTitle = withPrefix(plainTitle(movie.title), "فيلم");
 // SEO Title saved on the entry (written by the movies-tv-manager plugin at import, editable in the SEO panel) wins;
 // entries without one keep the default pattern.
 const seoTitle = ((getContentSeo(movieEntry) as any)?.title ?? "").trim();
-const pageTitle = seoTitle || `مشاهدة ${displayTitle}${movie.release ? ` (${movie.release})` : ""} مترجم اون لاين`;
+const pageTitle =
+	seoTitle ||
+	moviePageTitle({ title: movie.title, year: movie.release, foreign: isForeignWork({ categories: categoryTerms, title: movie.title }) });
 
 // Editor SEO panel (title/description/image/canonical/noindex) via the official helper
 const settings = await getSiteSettings().catch(() => null);
@@ -98,6 +101,7 @@ const description = seo.description ?? movie.excerpt ?? undefined;
 				<VideoPlayer
 					src={videoSrc}
 					poster={posterSrc}
+					image={movie.featured_image}
 					subtitle={subtitleSrc}
 					title={pageTitle}
 				/>
@@ -167,10 +171,10 @@ const description = seo.description ?? movie.excerpt ?? undefined;
 
 					<!-- Synopsis / Story -->
 					{movie.excerpt && (<div class="border-t border-border pt-4 mb-4">
-						<h3 class="text-sm font-bold text-text mb-1.5 flex items-center gap-1.5">
+						<h2 class="text-sm font-bold text-text mb-1.5 flex items-center gap-1.5">
 							<span>📖</span>
 							<span>قصة الفيلم:</span>
-						</h3>
+						</h2>
 						<p class="text-text-secondary text-sm leading-relaxed" {...movieEntry.edit?.excerpt}>
 							{movie.excerpt}
 						</p>

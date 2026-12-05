@@ -4,7 +4,8 @@ import VideoPlayer from "../../../../components/molecules/VideoPlayer.astro";
 import Breadcrumbs from "../../../../components/molecules/Breadcrumbs.astro";
 import Button from "../../../../components/atoms/Button.astro";
 import { Comments, CommentForm } from "emdash/ui/comments";
-import { getContentSeo, getEmDashEntry } from "emdash";
+import { getContentSeo, getEmDashEntry, getEntryTerms } from "emdash";
+import { episodePageTitle, isForeignWork, plainTitle } from "../../../../lib/titles";
 
 const { slug, season: seasonParam, episode: episodeParam } = Astro.params;
 const seasonNum = parseInt(seasonParam ?? "1", 10);
@@ -84,7 +85,9 @@ const posterUrl = typeof series.featured_image === "string" ? series.featured_im
 const videoSrc: string | undefined = ep.video || undefined;
 const subtitleSrc = ep.subtitle ?? "";
 const seoTitle = ((getContentSeo(currentEpisode) as any)?.title ?? "").trim();
-const pageTitle = seoTitle || `مشاهدة ${series.title} – الموسم ${seasonNum}، الحلقة ${episodeNum} `;
+const seriesTerms = await getEntryTerms("tv", tvEntry.data.id).catch(() => []);
+const foreign = isForeignWork({ categories: seriesTerms.filter((t: any) => t.name === "category"), title: series.title });
+const pageTitle = seoTitle || episodePageTitle({ series: series.title, season: seasonNum, episode: episodeNum, foreign });
 const canonicalUrl = new URL(
 	`/tv/${slug}/season-${seasonNum}/episode-${episodeNum}`,
 	Astro.site ?? Astro.url.origin
@@ -110,7 +113,7 @@ const canonicalUrl = new URL(
 			]}
 		/>
 
-		<h1 class="mt-3 text-xl font-extrabold tracking-wide text-text md:text-3xl">{series.title} – الموسم {seasonNum}، الحلقة {episodeNum}</h1>
+		<h1 class="mt-3 text-xl font-extrabold tracking-wide text-text md:text-3xl">{plainTitle(series.title)} – الموسم {seasonNum}، الحلقة {episodeNum}</h1>
 
 		<!-- Top Bar Navigation -->
 		<div class="flex items-center justify-between py-2 border-b border-border text-sm mb-4">
@@ -138,6 +141,7 @@ const canonicalUrl = new URL(
 				<VideoPlayer
 					src={videoSrc}
 					poster={posterUrl}
+					image={series.featured_image}
 					subtitle={subtitleSrc}
 					title={pageTitle}
 				/>
