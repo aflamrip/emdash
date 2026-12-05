@@ -288,8 +288,7 @@ body {
 	background: #000;
 	cursor: pointer;
 }
-.vp-poster,
-.vp-play img {
+.vp-poster {
 	position: absolute;
 	inset: 0;
 	width: 100%;
