@@ -15,27 +15,36 @@ export default defineConfig({
 	cache: {
 		provider: cacheCloudflare(),
 	},
-	// HTML route caching (EmDash docs: "Route caching"). Tags are collection names, so
-	// publishing/editing an entry invalidates exactly the pages that render it.
-	// Pages also pass their query cacheHint to Astro.cache.set(). Routes without a rule
-	// (/search, admin, API) are not cached. Signed-in users and 404s are never cached.
+	// HTML route caching (EmDash docs: "Route caching"). Workers Cache is in front of the Worker, so a
+	// cached page costs NO Worker request and no D1 query. Tags are collection names: publishing or
+	// editing an entry purges exactly the pages that render it, so lifetimes can be long.
+	// EVERY public route has a rule: a route without one but with a hint (the layout sets one on every
+	// page) would silently get the 2-hour default. Pages with comments use a shorter lifetime because
+	// a new comment does not purge the page.
 	routeRules: {
-		"/": { maxAge: 300, swr: 3600, tags: ["movies", "tv", "episodes", "all"] },
-		"/movies": { maxAge: 300, swr: 3600, tags: ["movies", "all"] },
-		"/movies/[slug]": { maxAge: 300, swr: 3600, tags: ["movies", "people", "all"] },
-		"/movies/genre/[genre]": { maxAge: 300, swr: 3600, tags: ["movies", "all"] },
-		"/tv": { maxAge: 300, swr: 3600, tags: ["tv", "all"] },
-		"/tv/[slug]": { maxAge: 300, swr: 3600, tags: ["tv", "seasons", "episodes", "people", "all"] },
-		"/tv/[slug]/season-[season]": { maxAge: 300, swr: 3600, tags: ["tv", "seasons", "episodes", "all"] },
-		"/tv/[slug]/season-[season]/episode-[episode]": { maxAge: 300, swr: 3600, tags: ["tv", "seasons", "episodes", "all"] },
-		"/tv/genre/[genre]": { maxAge: 300, swr: 3600, tags: ["tv", "all"] },
-		"/genre": { maxAge: 600, swr: 3600, tags: ["movies", "tv", "all"] },
-		"/genre/[genre]": { maxAge: 300, swr: 3600, tags: ["movies", "tv", "all"] },
-		"/category": { maxAge: 600, swr: 3600, tags: ["movies", "tv", "all"] },
-		"/category/[category]": { maxAge: 300, swr: 3600, tags: ["movies", "tv", "all"] },
-		"/people": { maxAge: 600, swr: 3600, tags: ["people", "all"] },
-		"/people/[slug]": { maxAge: 600, swr: 3600, tags: ["people", "movies", "tv", "all"] },
+		"/": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "episodes", "all"] },
+		"/movies": { maxAge: 3600, swr: 86400, tags: ["movies", "all"] },
+		"/movies/[slug]": { maxAge: 1800, swr: 86400, tags: ["movies", "people", "all"] },
+		"/movies/genre/[genre]": { maxAge: 3600, swr: 86400, tags: ["movies", "all"] },
+		"/tv": { maxAge: 3600, swr: 86400, tags: ["tv", "all"] },
+		"/tv/[slug]": { maxAge: 3600, swr: 86400, tags: ["tv", "seasons", "episodes", "people", "all"] },
+		"/tv/[slug]/season-[season]": { maxAge: 3600, swr: 86400, tags: ["tv", "seasons", "episodes", "all"] },
+		"/tv/[slug]/season-[season]/episode-[episode]": { maxAge: 1800, swr: 86400, tags: ["tv", "seasons", "episodes", "all"] },
+		"/tv/genre/[genre]": { maxAge: 3600, swr: 86400, tags: ["tv", "all"] },
+		"/genre": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "all"] },
+		"/genre/[genre]": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "all"] },
+		"/category": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "all"] },
+		"/category/[category]": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "all"] },
+		"/people": { maxAge: 3600, swr: 86400, tags: ["people", "all"] },
+		"/people/[slug]": { maxAge: 3600, swr: 86400, tags: ["people", "movies", "tv", "all"] },
+		"/search": { maxAge: 120, swr: 600, tags: ["movies", "tv", "people", "all"] },
+		"/posts": { maxAge: 3600, swr: 86400, tags: ["posts", "all"] },
+		"/posts/[slug]": { maxAge: 1800, swr: 86400, tags: ["posts", "all"] },
+		"/pages/[slug]": { maxAge: 3600, swr: 86400, tags: ["pages", "all"] },
+		"/tag/[slug]": { maxAge: 3600, swr: 86400, tags: ["posts", "all"] },
+		"/rss.xml": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "episodes", "all"] },
 		"/sitemap-episodes.xml": { maxAge: 3600, swr: 86400, tags: ["episodes", "all"] },
+		"/sitemap-archives.xml": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "all"] },
 		"/sitemap-seasons.xml": { maxAge: 3600, swr: 86400, tags: ["seasons", "all"] },
 		"/sitemap-video.xml": { maxAge: 3600, swr: 86400, tags: ["movies", "tv", "episodes", "all"] },
 	},
@@ -51,7 +60,9 @@ export default defineConfig({
 		react(),
 		emdash({
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
-			storage: r2({ binding: "MEDIA" }),
+			// MEDIA_PUBLIC_URL (build variable): public R2 custom domain, e.g. https://media.example.com.
+			// With it, media is served straight from R2 and never invokes the Worker (docs: R2 publicUrl).
+			storage: r2({ binding: "MEDIA", ...(process.env.MEDIA_PUBLIC_URL ? { publicUrl: process.env.MEDIA_PUBLIC_URL } : {}) }),
 			siteUrl: "https://emdash.aflamrip.workers.dev",
 			// Native plugin (plugins/movies-tv-manager): JSON-LD for movies/series/seasons/episodes/people,
 			// ElCinema import, series/season/episode manager, catalog overview, hierarchy check,
@@ -107,7 +118,7 @@ export default defineConfig({
 			subsets: ["arabic", "latin"],
 			// Static weights (the combination Astro resolves most reliably from Google).
 			// Variable range alternative once everything works: weights: ["400 900"]
-			weights: [400, 500, 600, 700, 800],
+			weights: [400, 600, 700, 800],
 			styles: ["normal"],
 			fallbacks: ["system-ui", "sans-serif"],
 		},

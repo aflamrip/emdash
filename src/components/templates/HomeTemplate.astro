@@ -38,7 +38,7 @@ const { movies, series, episodes } = Astro.props;
 						image={movie.data.featured_image}
 						release={movie.data.release}
 						duration={movie.data.duration}
-						priority={idx < 4}
+						priority={idx < 2}
 						edit={movie.edit}
 					/>
 				))}

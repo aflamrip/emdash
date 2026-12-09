@@ -6,6 +6,7 @@ import Badge from "../../../components/atoms/Badge.astro";
 import SeasonsList from "../../../components/organisms/SeasonsList.astro";
 import Poster from "../../../components/atoms/Poster.astro";
 import { absoluteUrl, imageSrc, withPrefix } from "../../../lib/media";
+import { castHeading, isForeignWork, plainTitle, seriesPageTitle, synopsisHeading, workName } from "../../../lib/titles";
 import HorizontalRail from "../../../components/molecules/HorizontalRail.astro";
 import MediaCard from "../../../components/molecules/MediaCard.astro";
 import {
@@ -115,9 +116,11 @@ const series = tvEntry.data;
 const posterSrcRaw = imageSrc(series.featured_image);
 const posterSrc = posterSrcRaw ? absoluteUrl(posterSrcRaw, Astro.site, Astro.url.origin) : undefined;
 
-const displayTitle = withPrefix(series.title, "مسلسل");
+const displayTitle = withPrefix(plainTitle(series.title), "مسلسل");
 const seoTitle = ((getContentSeo(tvEntry) as any)?.title ?? "").trim();
-const pageTitle = seoTitle || `${displayTitle} – المواسم والحلقات`;
+const foreign = isForeignWork({ categories: categoryTerms, title: series.title });
+const name = workName(series.title, foreign);
+const pageTitle = seoTitle || seriesPageTitle({ title: series.title, foreign });
 const settings = await getSiteSettings().catch(() => null);
 const seo = getSeoMeta(tvEntry, {
 	siteTitle: settings?.title ?? "معاك سيما",
@@ -207,10 +210,10 @@ const description = seo.description ?? series.excerpt ?? undefined;
 
 					<!-- Story Synopsis -->
 					<div class="border-t border-border pt-4 mb-4">
-						<h3 class="text-sm font-bold text-text mb-1.5 flex items-center gap-1.5">
+						<h2 class="text-sm font-bold text-text mb-1.5 flex items-center gap-1.5">
 							<span>📖</span>
-							<span>قصة المسلسل:</span>
-						</h3>
+							<span>{synopsisHeading("tv", name)}</span>
+						</h2>
 						<p class="text-text-secondary text-sm leading-relaxed">
 							{series.excerpt ?? "لا توجد قصة متاحة."}
 						</p>
@@ -220,7 +223,7 @@ const description = seo.description ?? series.excerpt ?? undefined;
 					{(directorPerson || castPeople.length > 0) && (
 						<div class="border-t border-border pt-5">
 							<div class="flex items-center gap-2 mb-3">
-								<span class="text-base md:text-lg font-bold text-text">طاقم العمل</span>
+								<h2 class="text-base md:text-lg font-bold text-text">{castHeading("tv", name)}</h2>
 								<svg class="w-5 h-5 text-brand stroke-current fill-none" stroke-width="2" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
 								</svg>
@@ -255,7 +258,7 @@ const description = seo.description ?? series.excerpt ?? undefined;
 		</div>
 
 		<!-- Seasons & Episodes (zero-JS tabs) -->
-		<SeasonsList seasons={seasonsData} seriesSlug={slug} />
+		<SeasonsList seasons={seasonsData} seriesSlug={slug} seriesName={name} />
 
 		<!-- Similar Series Rail -->
 		{similarTv.length > 0 && (

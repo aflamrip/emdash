@@ -60,6 +60,14 @@ const {
 } = Astro.props;
 
 const isEmpty = groups.every((g) => g.entries.length === 0);
+
+// ItemList of the first page of works: lets Google treat the archive as a carousel of detail pages.
+const origin = Astro.site ?? Astro.url.origin;
+const listItems = groups
+	.flatMap((g) => g.entries.map((e) => ({ id: e.id, type: e.type ?? g.type })))
+	.slice(0, 24)
+	.map((e, i) => ({ "@type": "ListItem", position: i + 1, url: new URL(`/${e.type === "movie" ? "movies" : "tv"}/${e.id}`, origin).href }));
+const itemListSchema = listItems.length > 1 ? { "@context": "https://schema.org", "@type": "ItemList", itemListElement: listItems } : null;
 ---
 
 <CimaLayout {title} {description} {canonical} {robots}>
@@ -117,7 +125,7 @@ const isEmpty = groups.every((g) => g.entries.length === 0);
 									image={e.data.featured_image}
 									release={e.data.release}
 									duration={e.data.duration}
-									priority={gi === 0 && idx < 4}
+									priority={gi === 0 && idx < 2}
 								/>
 							))}
 						</div>
@@ -127,6 +135,7 @@ const isEmpty = groups.every((g) => g.entries.length === 0);
 		)}
 
 		{pagination && <Pagination {...pagination} />}
+		{itemListSchema && <script type="application/ld+json" set:html={JSON.stringify(itemListSchema)} />}
 		<slot />
 	</div>
 </CimaLayout>

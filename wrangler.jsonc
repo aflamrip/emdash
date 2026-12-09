@@ -4,6 +4,9 @@
 	"main": "./src/worker.ts",
 	"compatibility_date": "2026-02-24",
 	"compatibility_flags": ["nodejs_compat"],
+	// Workers Cache sits IN FRONT of the Worker: a cached page is served without invoking it.
+	// cross_version_cache keeps those entries across deploys (otherwise every deploy starts cold).
+	"cache": { "enabled": true, "cross_version_cache": true },
 	"vars": {
 		"SITE_URL": "https://emdash.aflamrip.workers.dev"
 	},
