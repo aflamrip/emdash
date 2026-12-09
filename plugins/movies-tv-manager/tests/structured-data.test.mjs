@@ -100,3 +100,11 @@ test("seasonPath = null falls back to getPublicUrl", async () => {
 	const g = (await buildMetadata(page("tv", "t1"), ports(db, { urls: { "seasons:s1": "/seasons/x-season-1" } }), resolveOptions({ seasonPath: null }))).graph;
 	assert.equal(g.containsSeason[0].url, `${SITE}/seasons/x-season-1`);
 });
+
+test("graph says what it is part of: the page itself and the site", async () => {
+	const db = { "movies:m1": { data: { id: "m1", status: "published", title: "فيلم (X)" } } };
+	const g = (await buildMetadata(page("movies", "m1", { siteName: "معاك سيما" }), ports(db), opts)).graph;
+	assert.equal(g.name, "فيلم X");
+	assert.equal(g.mainEntityOfPage, `${SITE}/x`);
+	assert.deepEqual(g.isPartOf, { "@type": "WebSite", url: `${SITE}/`, name: "معاك سيما" });
+});

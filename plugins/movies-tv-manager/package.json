@@ -1,6 +1,6 @@
 {
   "name": "@ma3ak/movies-tv-manager",
-  "version": "0.8.0",
+  "version": "0.10.0",
   "description": "EmDash native plugin: movies & TV JSON-LD, ElCinema import, series/season/episode manager.",
   "private": true,
   "type": "module",

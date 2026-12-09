@@ -38,13 +38,27 @@ test("slug conventions round-trip and match the site routes", () => {
 	assert.equal(fillPath("/tv/{series}/season-{season}/episode-{episode}", { series: "x", season: 2, episode: 5 }), "/tv/x/season-2/episode-5");
 });
 
-test("person slug: ASCII source slug, else stable hash", () => {
+test("person slug: English name first, then ElCinema slug, then stable hash", () => {
+	assert.equal(personSlug({ name: "محمد رمضان" }), "mohammad-ramadan");
+	assert.equal(personSlug({ name: "محمد رمضان", englishName: "Mohamed Ramadan" }), "mohamed-ramadan");
 	assert.equal(personSlug({ name: "Bryan Cranston", slugSource: "Bryan-Cranston" }), "bryan-cranston");
-	const a = personSlug({ name: "أحمد", sourceId: "1" });
-	assert.match(a, /^person-[a-z0-9]+$/);
-	assert.equal(a, personSlug({ name: "أحمد", sourceId: "1" }));
-	assert.notEqual(a, personSlug({ name: "أحمد", sourceId: "2" }));
+	assert.equal(personSlug({ name: "؟؟", slugSource: "some-person" }), "some-person");
+	const h = personSlug({ name: "؟؟", sourceId: "1" });
+	assert.match(h, /^person-[a-z0-9]+$/);
+	assert.equal(h, personSlug({ name: "؟؟", sourceId: "1" }));
+	assert.notEqual(h, personSlug({ name: "؟؟", sourceId: "2" }));
 	assert.equal(slugifyAscii("Tom & Jerry's"), "tom-and-jerrys");
+});
+
+import { transliterateName } from "../src/shared/translit.ts";
+test("transliteration: dictionary names, article, and a never-empty fallback", () => {
+	assert.equal(transliterateName("محمد رمضان"), "Mohammad Ramadan");
+	assert.equal(transliterateName("ماجد الكدواني"), "Maged El-Kedwany");
+	assert.equal(transliterateName("أحمد السقا"), "Ahmed El-Sakka");
+	assert.equal(transliterateName("Bryan Cranston"), "Bryan Cranston");
+	const unknown = transliterateName("فلان الفلاني");
+	assert.match(unknown, /^[A-Za-z -]+$/);
+	assert.ok(unknown.length >= 5);
 });
 
 test("titles never double the season suffix", () => {
@@ -158,14 +172,6 @@ test("default episode duration: validation, season over series, rows keep explic
 	assert.deepEqual(withDefaultDuration(rows, null), rows);
 });
 
-import { findSeoTitle } from "../src/shared/seo-verify.ts";
-test("seo verification: finds the saved SEO title in any envelope, else undefined", () => {
-	assert.equal(findSeoTitle({ data: { item: { id: "1", seo: { title: "T" } } } }), "T");
-	assert.equal(findSeoTitle({ item: { data: { seo: { title: "X", description: "d" } } } }), "X");
-	assert.equal(findSeoTitle({ data: { item: { id: "1", data: { title: "no seo here" } } } }), undefined);
-	assert.equal(findSeoTitle({ item: { seo: { description: "only" } } }), undefined);
-	assert.equal(findSeoTitle(null), undefined);
-});
 test("titles: brackets never reach stored series/season/episode names", () => {
 	assert.equal(seasonTitle("بريكنج باد (Breaking Bad)", 2), "بريكنج باد Breaking Bad الموسم 2");
 	assert.equal(episodeTitle("بريكنج باد (Breaking Bad)", 5), "بريكنج باد Breaking Bad الحلقة 5");

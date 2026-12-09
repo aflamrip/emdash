@@ -1,6 +1,7 @@
 import type { ResolvedOptions } from "../config.ts";
 import { isoDuration } from "../shared/duration.ts";
 import { fillPath, parseEpisodeSlug, parseSeasonSlug } from "../shared/slug.ts";
+import { plainTitle } from "../shared/seo-titles.ts";
 import { readRefPage, type Json, type RefEntry } from "../shared/refs.ts";
 
 /**
@@ -23,6 +24,7 @@ export interface PublicPage {
 	content?: { collection: string; id: string; slug: string | null };
 	seo?: { ogDescription?: string | null; ogImage?: string | null; robots?: string | null };
 	siteUrl?: string;
+	siteName?: string;
 }
 
 /** The slice of PluginContext this module needs — injectable for tests. */
@@ -108,7 +110,7 @@ export async function buildMetadata(page: PublicPage, ports: Ports, options: Res
 		graph = compact({
 			"@context": "https://schema.org",
 			"@type": "Movie",
-			name: text(d.title),
+			name: text(plainTitle(d.title)),
 			description,
 			image,
 			url: pageUrl,
@@ -137,7 +139,7 @@ export async function buildMetadata(page: PublicPage, ports: Ports, options: Res
 		graph = compact({
 			"@context": "https://schema.org",
 			"@type": "TVSeries",
-			name: text(d.title),
+			name: text(plainTitle(d.title)),
 			description,
 			image,
 			url: pageUrl,
@@ -164,7 +166,7 @@ export async function buildMetadata(page: PublicPage, ports: Ports, options: Res
 		graph = compact({
 			"@context": "https://schema.org",
 			"@type": "TVSeason",
-			name: text(d.title),
+			name: text(plainTitle(d.title)),
 			description,
 			image,
 			url: pageUrl,
@@ -188,7 +190,7 @@ export async function buildMetadata(page: PublicPage, ports: Ports, options: Res
 		graph = compact({
 			"@context": "https://schema.org",
 			"@type": "TVEpisode",
-			name: text(d.title),
+			name: text(plainTitle(d.title)),
 			description,
 			image,
 			url: pageUrl,
@@ -199,10 +201,17 @@ export async function buildMetadata(page: PublicPage, ports: Ports, options: Res
 			partOfSeries: seriesNode,
 		});
 	} else if (collection === "people") {
-		graph = compact({ "@context": "https://schema.org", "@type": "Person", name: text(d.title), description, image, url: pageUrl });
+		graph = compact({ "@context": "https://schema.org", "@type": "Person", name: text(plainTitle(d.title)), description, image, url: pageUrl });
 	}
 
-	return graph ? { kind: "jsonld", id: PRIMARY_GRAPH_ID, graph } : null;
+	if (!graph) return null;
+	// The graph replaces EmDash's generic one, so say what the page is part of.
+	graph = compact({
+		...graph,
+		mainEntityOfPage: pageUrl,
+		isPartOf: compact({ "@type": "WebSite", url: abs("/"), name: text(page.siteName) }),
+	});
+	return { kind: "jsonld", id: PRIMARY_GRAPH_ID, graph };
 }
 
 /** Adapt PluginContext to Ports. Everything optional: a missing capability degrades gracefully. */

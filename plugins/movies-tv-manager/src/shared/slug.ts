@@ -1,3 +1,5 @@
+import { transliterateName } from "./translit.ts";
+
 /**
  * Slug conventions. The SITE routes depend on them:
  *   season  → "{series}-season-{n}"            → /tv/{series}/season-{n}
@@ -37,8 +39,13 @@ export function fillPath(template: string, parts: { series: string; season?: num
 		.replace("{episode}", String(parts.episode ?? ""));
 }
 
-/** Slug for a person: from the source slug when ASCII-able, else a stable hash. */
-export function personSlug(person: { name: string; slugSource?: string; sourceId?: string }): string {
+/**
+ * Slug for a person, in this order: an English name (typed or transliterated) → the ASCII slug
+ * ElCinema uses in the person URL → a stable hash (last resort, so the URL is never empty).
+ */
+export function personSlug(person: { name: string; englishName?: string; slugSource?: string; sourceId?: string }): string {
+	const fromEnglish = slugifyAscii(person.englishName?.trim() || transliterateName(person.name));
+	if (fromEnglish.length >= 3) return fromEnglish;
 	const source = person.slugSource?.trim();
 	const fromSource = source && !/^\d+$/.test(source) ? slugifyAscii(source) : "";
 	if (fromSource) return fromSource;

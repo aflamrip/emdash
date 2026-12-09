@@ -1,13 +1,13 @@
 import * as React from "react";
 import { Button, Loader } from "@cloudflare/kumo";
 import { createEntry, errorText, getEntry, idOf, listAll, loadConfig, loadFieldSlugs, pluginPost, publishEntry, setEpisodeDefault, unwrap, getItem, type Json } from "../lib/api.ts";
-import { SEO_NOT_SAVED_NOTE, createEntryWithSeo } from "../lib/seo.ts";
 import { Field, Notice, inputClass } from "../lib/ui.tsx";
 import { nameKey } from "../../shared/text.ts";
 import { personSlug, seasonSlug, slugifyAscii } from "../../shared/slug.ts";
+import { transliterateName } from "../../shared/translit.ts";
 import { normalizeSeriesTitle, seasonTitle } from "../../shared/titles.ts";
 import { pickFields } from "../../shared/fields.ts";
-import { categorySlug, entryTitle, episodePageTitle, looksForeign, plainTitle, workPageTitle } from "../../shared/seo-titles.ts";
+import { categorySlug, entryTitle, looksForeign, moviePageTitle, plainTitle, seriesPageTitle } from "../../shared/seo-titles.ts";
 
 interface Person {
 	name: string;
@@ -51,7 +51,7 @@ interface Preview {
  * PUBLISHED: new people are published right after creation, and an existing person that is
  * still a draft is published too.
  */
-async function ensurePeople(people: Person[]): Promise<{ ids: Map<string, string>; notes: string[] }> {
+async function ensurePeople(people: Person[], englishNames: Record<string, string>): Promise<{ ids: Map<string, string>; notes: string[] }> {
 	const existing = await listAll("people");
 	const bySlug = new Map<string, Json>();
 	const byName = new Map<string, Json>();
@@ -66,10 +66,15 @@ async function ensurePeople(people: Person[]): Promise<{ ids: Map<string, string
 	for (const p of people) {
 		const key = nameKey(p.name);
 		if (ids.has(key)) continue;
-		const slug = personSlug(p);
+		// URL = the English name (editable in the preview): /people/mohammad-ramadan
+		let slug = personSlug({ name: p.name, englishName: englishNames[key], slugSource: p.slugSource, sourceId: p.sourceId });
+		const sameSlug = bySlug.get(slug);
+		const sameSlugName = sameSlug ? nameKey(String(sameSlug.data?.title ?? sameSlug.title ?? "")) : "";
+		// the same slug on a DIFFERENT person is not a match: keep both, disambiguate the new URL
+		const found = (sameSlug && sameSlugName === key ? sameSlug : undefined) ?? byName.get(key);
+		if (!found && sameSlug) slug = `${slug}-${p.sourceId ?? "2"}`;
 		let id: string;
 		let status: string;
-		const found = bySlug.get(slug) ?? byName.get(key);
 		if (found) {
 			id = String(found.id);
 			status = String(found.status ?? "");
@@ -91,11 +96,11 @@ async function ensurePeople(people: Person[]): Promise<{ ids: Map<string, string
 	return { ids, notes };
 }
 
-async function createWithSlugFallback(collection: string, body: Json, candidates: string[], seoTitle: string): Promise<{ entry: Json; seoSaved: boolean }> {
+async function createWithSlugFallback(collection: string, body: Json, candidates: string[]): Promise<Json> {
 	let last: unknown;
 	for (const slug of candidates) {
 		try {
-			return await createEntryWithSeo(collection, { ...body, slug }, seoTitle);
+			return await createEntry(collection, { ...body, slug });
 		} catch (e) {
 			last = e;
 			if (!/slug|exist|conflict|duplicate|409|مستخدم|موجود/i.test(errorText(e))) throw e;
@@ -128,6 +133,8 @@ export function ImportPage() {
 	const [seasonTarget, setSeasonTarget] = React.useState("");
 	/** Arabic / foreign: decides the title wording, the category and the "مترجم اون لاين" suffix. */
 	const [foreign, setForeign] = React.useState(false);
+	/** English name per person (nameKey → text): becomes the /people/{slug} URL. */
+	const [englishNames, setEnglishNames] = React.useState<Record<string, string>>({});
 
 	const runPreview = async () => {
 		setLoading(true);
@@ -152,6 +159,9 @@ export function ImportPage() {
 			setPreview({ collection: r.collection, work: r.work, duplicate, series, matchId });
 			setSeasonTarget(matchId);
 			setForeign(r.work.foreign ?? looksForeign(r.work.originalTitle ?? ""));
+			const names: Record<string, string> = {};
+			for (const p of [...(r.work.director ? [r.work.director] : []), ...r.work.people] as Person[]) names[nameKey(p.name)] = transliterateName(p.name);
+			setEnglishNames(names);
 		} catch (e) {
 			setError(errorText(e));
 		} finally {
@@ -176,12 +186,7 @@ export function ImportPage() {
 				if (!parent?.slug) throw new Error("المسلسل المختار بلا slug.");
 				const n = work.seasonHint;
 				const sPicked = pickFields("seasons", { title: seasonTitle(parent.title, n), season_number: n, release: work.release }, await loadFieldSlugs("seasons"));
-				const { entry: created, seoSaved } = await createEntryWithSeo(
-					"seasons",
-					{ data: sPicked.data, slug: seasonSlug(parent.slug, n), draft: true, references: { [schema.seasons.tv]: [parent.id] } },
-					episodePageTitle({ series: parent.title, year: parent.release, season: n }),
-				);
-				if (!seoSaved) notes.push(SEO_NOT_SAVED_NOTE);
+				const created = await createEntry("seasons", { data: sPicked.data, slug: seasonSlug(parent.slug, n), draft: true, references: { [schema.seasons.tv]: [parent.id] } });
 				const sid = idOf(created);
 				if (!sid) throw new Error("لم يُرجع EmDash معرّف الموسم الجديد.");
 				if (work.duration) await setEpisodeDefault("seasons", sid, work.duration).catch(() => notes.push("تعذر حفظ مدة الحلقة الافتراضية للموسم."));
@@ -193,7 +198,7 @@ export function ImportPage() {
 
 			// 1) people (director + up to 5 cast), always published
 			const everyone = [...(work.director ? [work.director] : []), ...work.people];
-			const { ids, notes: peopleNotes } = everyone.length ? await ensurePeople(everyone) : { ids: new Map<string, string>(), notes: [] as string[] };
+			const { ids, notes: peopleNotes } = everyone.length ? await ensurePeople(everyone, englishNames) : { ids: new Map<string, string>(), notes: [] as string[] };
 			notes.push(...peopleNotes);
 			const directorIds = work.director ? [ids.get(nameKey(work.director.name))!].filter(Boolean) : [];
 			const castIds = work.people.map((p) => ids.get(nameKey(p.name))!).filter(Boolean);
@@ -218,14 +223,12 @@ export function ImportPage() {
 			const seriesMinutes = collection === "tv" ? work.duration : null;
 			const base = slugifyAscii(work.originalTitle || work.title) || `${collection}-${work.sourceId}`;
 			const candidates = [base, ...(work.release ? [`${base}-${work.release}`] : []), `${base}-${work.sourceId}`];
-			const seoTitle = workPageTitle({ kind: collection === "movies" ? "فيلم" : "مسلسل", title: finalTitle, year: work.release, foreign });
-			const { entry, seoSaved } = await createWithSlugFallback(
+			const pageTitle = collection === "movies" ? moviePageTitle({ title: finalTitle, year: work.release, foreign }) : seriesPageTitle({ title: finalTitle, foreign });
+			const entry = await createWithSlugFallback(
 				collection,
 				{ data: picked.data, draft: true, references: { [fields.director]: directorIds, [fields.cast]: castIds } },
 				candidates,
-				seoTitle,
 			);
-			if (!seoSaved) notes.push(SEO_NOT_SAVED_NOTE);
 			const id = idOf(entry);
 			if (!id) throw new Error("لم يُرجع EmDash معرّف السجل الجديد.");
 			if (seriesMinutes) await setEpisodeDefault("tv", id, seriesMinutes).catch(() => notes.push("تعذر حفظ مدة الحلقة الافتراضية."));
@@ -237,7 +240,7 @@ export function ImportPage() {
 			await pluginPost("elcinema/remember", { sourceId: work.sourceId, collection, entryId: id }).catch(() => notes.push("تعذر حفظ علامة المصدر؛ راجع السجل قبل إعادة الاستيراد."));
 
 			setCreated({ collection, id });
-			setMessage(`تم إنشاء «${finalTitle}» كمسودة (${collection === "movies" ? "فيلم" : "مسلسل"}، ${foreign ? "أجنبي" : "عربي"}).${seriesMinutes ? ` مدة الحلقة الافتراضية ${seriesMinutes} دقيقة.` : ""} عنوان الصفحة: «${seoTitle}». راجع البيانات ثم انشره.${notes.length ? ` — ${notes.join(" — ")}` : ""}`);
+			setMessage(`تم إنشاء «${finalTitle}» كمسودة (${collection === "movies" ? "فيلم" : "مسلسل"}، ${foreign ? "أجنبي" : "عربي"}).${seriesMinutes ? ` مدة الحلقة الافتراضية ${seriesMinutes} دقيقة.` : ""} عنوان الصفحة: «${pageTitle}». راجع البيانات ثم انشره.${notes.length ? ` — ${notes.join(" — ")}` : ""}`);
 		} catch (e) {
 			setError(`${errorText(e)}${notes.length ? ` (${notes.join(" — ")})` : ""}`);
 		} finally {
@@ -289,6 +292,20 @@ export function ImportPage() {
 						</div>
 					</div>
 
+					{!preview.duplicate && !(preview.collection === "tv" && work.seasonHint && seasonTarget) && (work.director || work.people.length > 0) && (
+						<div className="space-y-2 rounded-lg border border-kumo-line p-3">
+							<h3 className="text-sm font-semibold">روابط المخرج والطاقم (بالاسم الإنجليزي)</h3>
+							<p className="text-xs text-kumo-subtle">يُقترح الاسم تلقائيًا ويمكنك تصحيحه قبل الحفظ؛ منه يتكوّن رابط الصفحة.</p>
+							{[...(work.director ? [work.director] : []), ...work.people].map((p) => (
+								<div key={nameKey(p.name)} className="grid items-center gap-2 sm:grid-cols-[10rem_1fr_1fr]">
+									<span className="text-sm">{p.name}</span>
+									<input className={inputClass} dir="ltr" value={englishNames[nameKey(p.name)] ?? ""} onChange={(e) => setEnglishNames((m) => ({ ...m, [nameKey(p.name)]: e.target.value }))} />
+									<span className="truncate text-xs text-kumo-subtle" dir="ltr">/people/{personSlug({ name: p.name, englishName: englishNames[nameKey(p.name)], slugSource: p.slugSource, sourceId: p.sourceId })}</span>
+								</div>
+							))}
+						</div>
+					)}
+
 					{!preview.duplicate && !(preview.collection === "tv" && work.seasonHint && seasonTarget) && (
 						<div className="space-y-2 rounded-lg border border-kumo-line p-3">
 							<Field label="أصل العمل (يحدد العنوان والتصنيف وعبارة «مترجم اون لاين»)">
@@ -299,7 +316,7 @@ export function ImportPage() {
 							</Field>
 							{work.foreign === null && <Notice kind="warn">لم يُعثر على بلد الإنتاج أو اللغة في الصفحة؛ اختر الأصل بنفسك.</Notice>}
 							<p className="text-xs text-kumo-subtle">
-								عنوان السجل: «{shownTitle}» · عنوان الصفحة: «{workPageTitle({ kind: preview.collection === "movies" ? "فيلم" : "مسلسل", title: shownTitle, year: work.release, foreign })}»
+								عنوان السجل: «{shownTitle}» · عنوان الصفحة: «{preview.collection === "movies" ? moviePageTitle({ title: shownTitle, year: work.release, foreign }) : seriesPageTitle({ title: shownTitle, foreign })}»
 							</p>
 						</div>
 					)}
