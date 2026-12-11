@@ -8,6 +8,11 @@ import { defineConfig, fontProviders } from "astro/config";
 import emdash from "emdash/astro";
 import flyweb from "astro-flyweb";
 
+// Public R2 custom domain for media (Cloudflare dashboard → R2 → bucket → Settings → Custom domains).
+// Files are then served straight from R2 and never invoke the Worker. Override with the MEDIA_PUBLIC_URL
+// build variable; set it to an empty string to fall back to EmDash's own media route.
+const MEDIA_PUBLIC_URL = process.env.MEDIA_PUBLIC_URL ?? "https://static.ma3ak.top";
+
 export default defineConfig({
 	output: "server",
 	site: "https://emdash.aflamrip.workers.dev",
@@ -55,6 +60,8 @@ export default defineConfig({
 	image: {
 		layout: "constrained",
 		responsiveStyles: true,
+		// media lives on the R2 custom domain: allow it as an optimisable remote source
+		...(MEDIA_PUBLIC_URL ? { domains: [new URL(MEDIA_PUBLIC_URL).hostname] } : {}),
 	},
 	integrations: [
 		react(),
@@ -62,7 +69,7 @@ export default defineConfig({
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
 			// MEDIA_PUBLIC_URL (build variable): public R2 custom domain, e.g. https://media.example.com.
 			// With it, media is served straight from R2 and never invokes the Worker (docs: R2 publicUrl).
-			storage: r2({ binding: "MEDIA", ...(process.env.MEDIA_PUBLIC_URL ? { publicUrl: process.env.MEDIA_PUBLIC_URL } : {}) }),
+			storage: r2({ binding: "MEDIA", ...(MEDIA_PUBLIC_URL ? { publicUrl: MEDIA_PUBLIC_URL } : {}) }),
 			siteUrl: "https://emdash.aflamrip.workers.dev",
 			// Native plugin (plugins/movies-tv-manager): JSON-LD for movies/series/seasons/episodes/people,
 			// ElCinema import, series/season/episode manager, catalog overview, hierarchy check,

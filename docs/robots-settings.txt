@@ -1,0 +1,14 @@
+# الصق هذا في: لوحة EmDash > Settings > SEO > robots.txt
+# (تقدّم EmDash /robots.txt و /sitemap.xml تلقائيًا؛ الملف الثابت في public/ كان يستبدلهما.)
+# تأكد أن الدومين في سطري Sitemap مطابق لـ site في astro.config.mjs.
+
+User-agent: *
+Allow: /
+Disallow: /_emdash/
+Disallow: /api/
+
+# ملاحظة: لا تضف Disallow لـ /search — الصفحة تحمل noindex والزاحف يجب أن يصل إليها ليرى الوسم.
+
+Sitemap: https://ma3ak.top/sitemap.xml
+Sitemap: https://ma3ak.top/sitemap-archives.xml
+Sitemap: https://ma3ak.top/sitemap-video.xml
