@@ -4,12 +4,15 @@ import { clean } from "../shared/text.ts";
 import { parseCredits, parseSynopsis, type Token } from "../shared/credits.ts";
 import { splitSeasonSuffix } from "../shared/seasons.ts";
 import { foreignFromOrigin } from "../shared/seo-titles.ts";
+import { parsePersonEnglishName, personPageUrl } from "../shared/person.ts";
 
 export interface ElCinemaPerson {
 	name: string;
 	/** Transient slug source only; never stored as a content field. */
 	slugSource?: string;
 	sourceId?: string;
+	/** From the person's own ElCinema page; absent when the page could not be read. */
+	englishName?: string;
 }
 
 export interface WorkPreview {
@@ -310,6 +313,14 @@ export async function previewWork(rawUrl: string, limits: Limits, http: HttpFetc
 	if (!res.ok) throw new Error(`تعذر جلب صفحة ElCinema (HTTP ${res.status}).`);
 	const html = new TextDecoder("utf-8").decode(await boundedBytes(res, limits.maxHtmlBytes, "صفحة ElCinema"));
 	return parseWork(html, url, opts);
+}
+
+/** One GET of /person/{id}/ → the Latin name in its heading (null when the page has none). */
+export async function fetchPersonEnglishName(id: string, limits: Limits, http: HttpFetch): Promise<string | null> {
+	if (!/^\d{3,20}$/.test(id)) return null;
+	const res = await getFollowing(new URL(personPageUrl(id)), (h) => PAGE_HOSTS.has(h), http, { "User-Agent": UA, Accept: "text/html", "Accept-Language": "ar,en;q=0.8" }, "إعادة توجيه صفحة الشخص إلى مضيف غير مسموح.");
+	if (!res.ok) return null;
+	return parsePersonEnglishName(new TextDecoder("utf-8").decode(await boundedBytes(res, limits.maxHtmlBytes, "صفحة الشخص")));
 }
 
 export function sniffImageMime(b: Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {

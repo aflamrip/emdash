@@ -1,6 +1,6 @@
 import { definePluginRoute } from "emdash";
 import type { ResolvedOptions } from "../config.ts";
-import { downloadPoster, previewWork } from "./elcinema.ts";
+import { downloadPoster, fetchPersonEnglishName, previewWork } from "./elcinema.ts";
 import { nameKey } from "../shared/text.ts";
 import { defaultKey, normalizeMinutes } from "../shared/defaults.ts";
 
@@ -78,6 +78,11 @@ export function createRoutes(options: ResolvedOptions) {
 			if (!http) return fail("NETWORK_CAPABILITY_UNAVAILABLE", "واجهة الشبكة المصرّح بها غير متاحة لهذه الإضافة.");
 			try {
 				const work = await previewWork(raw, limits, http, { importSynopsis: options.importSynopsis });
+				// English names for the director + cast (≤ 6 person pages, one GET each, sequential and polite).
+				for (const person of [work.director, ...work.people]) {
+					if (!person?.sourceId) continue;
+					person.englishName = (await fetchPersonEnglishName(person.sourceId, limits, http).catch(() => null)) ?? undefined;
+				}
 				const previous = await ctx.kv.get(KV_KEY(work.collection, work.sourceId));
 				return {
 					ok: true,

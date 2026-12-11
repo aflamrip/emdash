@@ -108,3 +108,23 @@ test("graph says what it is part of: the page itself and the site", async () => 
 	assert.equal(g.mainEntityOfPage, `${SITE}/x`);
 	assert.deepEqual(g.isPartOf, { "@type": "WebSite", url: `${SITE}/`, name: "معاك سيما" });
 });
+
+test("VideoObject with contentUrl: only when thumbnail, upload date and an http(s) URL all exist", async () => {
+	const base = { id: "m1", status: "published", title: "فيلم", excerpt: "قصة", duration: 120, publishedAt: "2026-03-01T10:00:00Z" };
+	const withVideo = (extra) => ({ "movies:m1": { data: { ...base, video: "https://cdn.example/a.mp4", featured_image: { src: "/p.jpg" }, ...extra } } });
+	const g = (await buildMetadata(page("movies", "m1"), ports(withVideo({})), opts)).graph;
+	assert.deepEqual(g.video, { "@type": "VideoObject", name: "فيلم", description: "قصة", thumbnailUrl: `${SITE}/p.jpg`, uploadDate: "2026-03-01T10:00:00.000Z", contentUrl: "https://cdn.example/a.mp4", duration: "PT2H", inLanguage: "ar" });
+	assert.equal((await buildMetadata(page("movies", "m1"), ports(withVideo({ video: "" })), opts)).graph.video, undefined);
+	assert.equal((await buildMetadata(page("movies", "m1"), ports(withVideo({ video: "ftp://x/a.mp4" })), opts)).graph.video, undefined);
+	assert.equal((await buildMetadata(page("movies", "m1"), ports(withVideo({ publishedAt: undefined })), opts)).graph.video, undefined);
+	assert.equal((await buildMetadata(page("movies", "m1"), ports(withVideo({ featured_image: undefined })), opts)).graph.video, undefined);
+});
+
+test("episode VideoObject uses the page image and falls back to the title for the description", async () => {
+	const db = { "episodes:e1": { data: { status: "published", title: "ح1", episode_number: 1, video: "https://cdn.example/e.m3u8", createdAt: new Date("2026-04-02T00:00:00Z") }, references: {} } };
+	const g = (await buildMetadata(page("episodes", "e1", { image: `${SITE}/series.jpg` }), ports(db), opts)).graph;
+	assert.equal(g.video.contentUrl, "https://cdn.example/e.m3u8");
+	assert.equal(g.video.thumbnailUrl, `${SITE}/series.jpg`);
+	assert.equal(g.video.description, "ح1");
+	assert.equal(g.video.uploadDate, "2026-04-02T00:00:00.000Z");
+});

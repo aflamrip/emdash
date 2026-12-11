@@ -76,6 +76,22 @@ export async function buildMetadata(page: PublicPage, ports: Ports, options: Res
 	const description = text(page.seo?.ogDescription) ?? text(page.description) ?? text(d.excerpt);
 	const image = abs(page.seo?.ogImage ?? page.image) ?? imageOf(d.featured_image);
 
+	// VideoObject (Google video rich results): needs name, thumbnailUrl, uploadDate and a contentUrl.
+	// Emitted only when all four are real — never with invented dates or a missing thumbnail.
+	const iso = (...vals: unknown[]): string | undefined => {
+		for (const v of vals) {
+			const t = v instanceof Date ? v.getTime() : typeof v === "string" ? Date.parse(v) : NaN;
+			if (Number.isFinite(t)) return new Date(t).toISOString();
+		}
+		return undefined;
+	};
+	const uploadDate = iso(d.publishedAt, d.published_at, entry.publishedAt, entry.published_at, d.createdAt, d.created_at, entry.createdAt, entry.created_at);
+	const contentUrl = typeof d.video === "string" && /^https?:\/\//i.test(d.video.trim()) ? d.video.trim() : undefined;
+	const videoNode = (name: string | undefined): Json | undefined =>
+		contentUrl && image && uploadDate && name
+			? compact({ "@type": "VideoObject", name, description: description ?? name, thumbnailUrl: image, uploadDate, contentUrl, duration: isoDuration(d.duration), inLanguage: "ar" })
+			: undefined;
+
 	const refsOf = (e: Json, field: string): RefEntry[] => readRefPage(e, field).entries.slice(0, MAX_ITEMS);
 
 	const personNodes = async (entries: RefEntry[]): Promise<Json[]> => {
@@ -120,6 +136,7 @@ export async function buildMetadata(page: PublicPage, ports: Ports, options: Res
 			inLanguage: "ar",
 			director: director[0],
 			actor: cast,
+			video: videoNode(text(plainTitle(d.title))),
 		});
 	} else if (collection === "tv") {
 		const [director, cast, genre] = await Promise.all([
@@ -199,6 +216,7 @@ export async function buildMetadata(page: PublicPage, ports: Ports, options: Res
 			inLanguage: "ar",
 			partOfSeason: seasonNode,
 			partOfSeries: seriesNode,
+			video: videoNode(text(plainTitle(d.title))),
 		});
 	} else if (collection === "people") {
 		graph = compact({ "@context": "https://schema.org", "@type": "Person", name: text(plainTitle(d.title)), description, image, url: pageUrl });

@@ -1,10 +1,9 @@
 import * as React from "react";
 import { Button, Loader } from "@cloudflare/kumo";
-import { createEntry, errorText, getEntry, idOf, listAll, loadConfig, loadFieldSlugs, pluginPost, publishEntry, setEpisodeDefault, unwrap, getItem, type Json } from "../lib/api.ts";
+import { createEntry, errorText, getEntry, idOf, listAll, loadConfig, loadFieldSlugs, pluginPost, publishEntry, setEpisodeDefault, unwrap, getItem, updateEntry, type Json } from "../lib/api.ts";
 import { Field, Notice, inputClass } from "../lib/ui.tsx";
 import { nameKey } from "../../shared/text.ts";
 import { personSlug, seasonSlug, slugifyAscii } from "../../shared/slug.ts";
-import { transliterateName } from "../../shared/translit.ts";
 import { normalizeSeriesTitle, seasonTitle } from "../../shared/titles.ts";
 import { pickFields } from "../../shared/fields.ts";
 import { categorySlug, entryTitle, looksForeign, moviePageTitle, plainTitle, seriesPageTitle } from "../../shared/seo-titles.ts";
@@ -13,6 +12,7 @@ interface Person {
 	name: string;
 	slugSource?: string;
 	sourceId?: string;
+	englishName?: string;
 }
 interface Work {
 	collection: "movies" | "tv";
@@ -84,6 +84,17 @@ async function ensurePeople(people: Person[], englishNames: Record<string, strin
 			status = String(getItem(created)?.status ?? "");
 		}
 		if (!id) throw new Error(`تعذر إنشاء الشخص «${p.name}».`);
+		// An older import left a hashed URL (person-e55hcz): give it the English-name URL now that we have one.
+		const oldSlug = String(found?.slug ?? "");
+		if (found && /^person-[a-z0-9]+$/.test(oldSlug) && englishNames[key]?.trim() && !bySlug.has(slug)) {
+			try {
+				await updateEntry("people", id, { slug });
+				bySlug.set(slug, found);
+				notes.push(`رابط «${p.name}» صار /people/${slug}.`);
+			} catch (e) {
+				notes.push(`تعذر تغيير رابط «${p.name}»: ${errorText(e)}`);
+			}
+		}
 		if (status !== "published") {
 			try {
 				await publishEntry("people", id);
@@ -160,7 +171,7 @@ export function ImportPage() {
 			setSeasonTarget(matchId);
 			setForeign(r.work.foreign ?? looksForeign(r.work.originalTitle ?? ""));
 			const names: Record<string, string> = {};
-			for (const p of [...(r.work.director ? [r.work.director] : []), ...r.work.people] as Person[]) names[nameKey(p.name)] = transliterateName(p.name);
+			for (const p of [...(r.work.director ? [r.work.director] : []), ...r.work.people] as Person[]) names[nameKey(p.name)] = p.englishName ?? "";
 			setEnglishNames(names);
 		} catch (e) {
 			setError(errorText(e));
@@ -295,7 +306,7 @@ export function ImportPage() {
 					{!preview.duplicate && !(preview.collection === "tv" && work.seasonHint && seasonTarget) && (work.director || work.people.length > 0) && (
 						<div className="space-y-2 rounded-lg border border-kumo-line p-3">
 							<h3 className="text-sm font-semibold">روابط المخرج والطاقم (بالاسم الإنجليزي)</h3>
-							<p className="text-xs text-kumo-subtle">يُقترح الاسم تلقائيًا ويمكنك تصحيحه قبل الحفظ؛ منه يتكوّن رابط الصفحة.</p>
+							<p className="text-xs text-kumo-subtle">الاسم مأخوذ من صفحة الشخص في ElCinema ويمكنك تصحيحه قبل الحفظ؛ منه يتكوّن رابط الصفحة. إن لم يوجد يُستخدم رابط مشفّر.</p>
 							{[...(work.director ? [work.director] : []), ...work.people].map((p) => (
 								<div key={nameKey(p.name)} className="grid items-center gap-2 sm:grid-cols-[10rem_1fr_1fr]">
 									<span className="text-sm">{p.name}</span>

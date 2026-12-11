@@ -38,27 +38,26 @@ test("slug conventions round-trip and match the site routes", () => {
 	assert.equal(fillPath("/tv/{series}/season-{season}/episode-{episode}", { series: "x", season: 2, episode: 5 }), "/tv/x/season-2/episode-5");
 });
 
-test("person slug: English name first, then ElCinema slug, then stable hash", () => {
-	assert.equal(personSlug({ name: "محمد رمضان" }), "mohammad-ramadan");
-	assert.equal(personSlug({ name: "محمد رمضان", englishName: "Mohamed Ramadan" }), "mohamed-ramadan");
+test("person slug: English name first, then ElCinema slug, then stable hash (no transliteration)", () => {
+	assert.equal(personSlug({ name: "محمد رمضان", englishName: "Mohammad Ramadan" }), "mohammad-ramadan");
 	assert.equal(personSlug({ name: "Bryan Cranston", slugSource: "Bryan-Cranston" }), "bryan-cranston");
-	assert.equal(personSlug({ name: "؟؟", slugSource: "some-person" }), "some-person");
-	const h = personSlug({ name: "؟؟", sourceId: "1" });
+	assert.equal(personSlug({ name: "محمد رمضان", slugSource: "some-person" }), "some-person");
+	const h = personSlug({ name: "محمد رمضان", sourceId: "1101790" });
 	assert.match(h, /^person-[a-z0-9]+$/);
-	assert.equal(h, personSlug({ name: "؟؟", sourceId: "1" }));
-	assert.notEqual(h, personSlug({ name: "؟؟", sourceId: "2" }));
+	assert.equal(h, personSlug({ name: "محمد رمضان", sourceId: "1101790" }));
+	assert.notEqual(h, personSlug({ name: "محمد رمضان", sourceId: "2" }));
 	assert.equal(slugifyAscii("Tom & Jerry's"), "tom-and-jerrys");
 });
 
-import { transliterateName } from "../src/shared/translit.ts";
-test("transliteration: dictionary names, article, and a never-empty fallback", () => {
-	assert.equal(transliterateName("محمد رمضان"), "Mohammad Ramadan");
-	assert.equal(transliterateName("ماجد الكدواني"), "Maged El-Kedwany");
-	assert.equal(transliterateName("أحمد السقا"), "Ahmed El-Sakka");
-	assert.equal(transliterateName("Bryan Cranston"), "Bryan Cranston");
-	const unknown = transliterateName("فلان الفلاني");
-	assert.match(unknown, /^[A-Za-z -]+$/);
-	assert.ok(unknown.length >= 5);
+import { parsePersonEnglishName, personPageUrl } from "../src/shared/person.ts";
+test("English name comes from the person page heading", () => {
+	const page = (h1) => `<html><body><div class="panel jumbo">\n  ${h1}\n</div></body></html>`;
+	assert.equal(parsePersonEnglishName(page('<h1>\n    <span class="left">محمد رمضان</span>\n    <span class="right">Mohammad Ramadan</span>\n  </h1>')), "Mohammad Ramadan");
+	assert.equal(parsePersonEnglishName(page('<h1><span class="left">Bryan Cranston</span><span class="right">براين كرانستون</span></h1>')), "Bryan Cranston");
+	assert.equal(parsePersonEnglishName(page('<h1><span class="left">فلان</span><span class="right">Tom &amp; Jerry (Jr)</span></h1>')), "Tom & Jerry Jr");
+	assert.equal(parsePersonEnglishName(page('<h1><span class="left">محمد رمضان</span></h1>')), null);
+	assert.equal(parsePersonEnglishName("<html><body>no heading</body></html>"), null);
+	assert.equal(personPageUrl("1101790"), "https://elcinema.com/person/1101790/");
 });
 
 test("titles never double the season suffix", () => {
